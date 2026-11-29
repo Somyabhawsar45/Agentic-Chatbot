@@ -281,6 +281,7 @@ def init_db():
     for stmt in (_POSTGRES_SCHEMA if use_postgres() else _SQLITE_SCHEMA):
         _run(stmt)
     _add_pinned_column()
+    _add_hidden_column()
     _initialized = True
 
 
@@ -292,6 +293,17 @@ def _add_pinned_column():
     columns = {row["name"] for row in _run("PRAGMA table_info(conversations)", fetch="all")}
     if "pinned" not in columns:
         _run("ALTER TABLE conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+
+
+def _add_hidden_column():
+    """Messages removed by Edit / Regenerate are hidden, not deleted (they still count toward the
+    message limits). Older databases get the column once; no data is touched."""
+    if use_postgres():
+        _run("ALTER TABLE messages ADD COLUMN IF NOT EXISTS hidden INTEGER NOT NULL DEFAULT 0")
+        return
+    columns = {row["name"] for row in _run("PRAGMA table_info(messages)", fetch="all")}
+    if "hidden" not in columns:
+        _run("ALTER TABLE messages ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
 
 
 # ------------------------ USERS ------------------------
@@ -358,11 +370,26 @@ def owns_conversation(user_id: int, conversation_id: int) -> bool:
 
 def get_messages(conversation_id: int):
     rows = _run(
-        "SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY id ASC",
+        "SELECT role, content FROM messages WHERE conversation_id = ? AND hidden = 0 ORDER BY id ASC",
         (conversation_id,),
         fetch="all",
     )
     return [(r["role"], r["content"]) for r in rows]
+
+
+def hide_messages_from(conversation_id: int, keep: int):
+    """
+    Edit / Regenerate: the chat goes back to its first `keep` messages; the later ones are hidden.
+    They stay in the table so they still count toward the free message limits (otherwise
+    regenerating would be a way around them). Ratings of the hidden answers are removed.
+    """
+    rows = _run("SELECT id FROM messages WHERE conversation_id = ? AND hidden = 0 ORDER BY id ASC",
+                (conversation_id,), fetch="all")
+    ids = [r["id"] for r in rows[max(0, keep):]]
+    if ids:
+        marks = ",".join("?" * len(ids))
+        _run(f"UPDATE messages SET hidden = 1 WHERE id IN ({marks})", tuple(ids))
+    _run("DELETE FROM feedback WHERE conversation_id = ? AND message_index >= ?", (conversation_id, keep))
 
 
 def delete_conversation(conversation_id: int):

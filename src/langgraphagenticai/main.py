@@ -11,6 +11,7 @@ from src.langgraphagenticai.settings import (daily_message_limit, global_daily_l
 WEB_USECASES = ("Chatbot With Web", "AI News", "Deep Research")   # need a Tavily key
 OPTIONAL_WEB_USECASES = ("Netra Agent",)                          # web search if a key exists
 PDF_USECASES = ("Netra Agent", "Chat with PDF")                   # 📎 attach in the chat box
+IMAGE_USECASES = ("Netra Agent", "Basic Chatbot", "Chatbot With Web")   # 📎 screenshots, charts, photos
 
 
 # Capped: the key includes the conversation for Chat with PDF and each visitor's own API key, so an
@@ -126,6 +127,7 @@ def _run_chat(user_input: dict):
     """Read the user's message, build the graph for the selected mode and render the conversation."""
     # ---------------- USER MESSAGE ----------------
     user_message = None
+    image = None    # a picture attached to this message: {"uri", "thumb", "name"}
 
     # AI News flow
     if st.session_state.get("IsFetchButtonClicked", False):
@@ -135,26 +137,48 @@ def _run_chat(user_input: dict):
     # Chat-based flow
     else:
         usecase_now = user_input.get("selected_usecase")
-        if usecase_now in PDF_USECASES:
+        from src.langgraphagenticai import vision
+        file_types = (["pdf"] if usecase_now in PDF_USECASES else []) + \
+                     (vision.IMAGE_TYPES if usecase_now in IMAGE_USECASES else [])
+        if file_types:
             # 📎 attach button and 🎙 mic inside the message box
-            value = st.chat_input("Ask anything, attach a PDF or use the mic…", accept_file=True,
-                                  file_type=["pdf"], accept_audio=True)
+            if "pdf" not in file_types:
+                what = "an image"
+            elif usecase_now in IMAGE_USECASES:
+                what = "a PDF or image"
+            else:
+                what = "a PDF"
+            value = st.chat_input(f"Ask anything, attach {what}, or use the mic…", accept_file=True,
+                                  file_type=file_types, accept_audio=True)
             files = list(getattr(value, "files", None) or []) if value is not None else []
-            if files:
+            typed = (getattr(value, "text", None) or "").strip() if value is not None else ""
+            pictures = [f for f in files if vision.is_image(f.name)]
+            pdfs = [f for f in files if not vision.is_image(f.name)]
+            if pdfs:
                 from src.langgraphagenticai.ui.streamlitui.pdf_upload import index_uploaded_pdf
-                indexed = index_uploaded_pdf(files[0], usecase_now)
-                if indexed and not (getattr(value, "text", None) or "").strip() and not getattr(value, "audio", None):
+                indexed = index_uploaded_pdf(pdfs[0], usecase_now)
+                if indexed and not pictures and not typed and not getattr(value, "audio", None):
                     st.rerun()  # file only: refresh so the top bar shows the 📎 chip
+            if pictures:
+                try:
+                    uri, thumb = vision.prepare_image(pictures[0].getvalue())
+                    image = {"uri": uri, "thumb": thumb, "name": pictures[0].name}
+                except vision.VisionError as e:
+                    st.warning(str(e))
         else:
             placeholder = ("Enter a topic to research, or use the mic…" if usecase_now == "Deep Research"
                            else "Ask anything, or use the mic…")
             value = st.chat_input(placeholder, accept_audio=True)
         user_message = _message_from_input(value, user_input)
+        if image is not None and not user_message:
+            user_message = vision.DEFAULT_QUESTION   # a picture on its own: describe it
 
-        # a starter card on the welcome screen was clicked
+        # a starter card was clicked, or Regenerate / Edit sends a question again
         if not user_message and st.session_state.get("pending_prompt"):
             user_message = st.session_state.pending_prompt
             st.session_state.pending_prompt = None
+            image = st.session_state.pop("pending_image", None) if usecase_now in IMAGE_USECASES else None
+        st.session_state.pop("pending_image", None)
 
     # ---------------- MODEL & GRAPH SETUP ----------------
     try:
@@ -198,7 +222,9 @@ def _run_chat(user_input: dict):
     DisplayResultStreamlit(
         usecase=usecase,
         graph=graph,
-        user_message=user_message
+        user_message=user_message,
+        image=image if user_message else None,
+        api_key=user_input.get("GROQ_API_KEY"),
     ).display_result_on_ui()
 
 

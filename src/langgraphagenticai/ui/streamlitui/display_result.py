@@ -6,7 +6,7 @@ import uuid
 import streamlit as st
 from langchain_core.messages import HumanMessage, AIMessage, AIMessageChunk, ToolMessage, SystemMessage
 
-from src.langgraphagenticai import jobs
+from src.langgraphagenticai import jobs, vision
 from src.langgraphagenticai.database import db_utils
 from src.langgraphagenticai.ui.streamlitui.modes import NAV_ORDER, mode
 from src.langgraphagenticai.ui.streamlitui.theme import html_block
@@ -20,6 +20,9 @@ from src.langgraphagenticai.ui.streamlitui.components import (  # noqa: F401  (r
 
 REPORT_MODES = ("Deep Research", "AI News")   # answers that get a "Download report" button
 BACKGROUND_MODES = REPORT_MODES               # long runs that keep going when you switch modes
+# answers you can stop and regenerate, and questions you can edit and send again
+CHAT_MODES = ("Netra Agent", "Basic Chatbot", "Chatbot With Web", "Chat with PDF")
+VISION_MODES = ("Netra Agent", "Basic Chatbot", "Chatbot With Web")   # attach a picture, ask about it
 
 # a small, still Netra eye to the left of every answer (no "card" around answers any more)
 AI_HEAD = '<div class="ai-head">' + eye_html(26, "still", px=64) + '</div>'
@@ -43,9 +46,44 @@ def render_thinking(placeholder):
     placeholder.markdown(thinking_html(), unsafe_allow_html=True)
 
 
-def render_user_message(content: str):
+def render_user_message(content: str, image_name: str = None, thumb: str = None):
+    """Your message as a bubble on the right. An attached picture shows above the text, or, after a
+    reload (only its name is saved), as a small file chip."""
     safe = html.escape(content or "").replace("\n", "<br>")
-    st.markdown(f'<div class="msg-user"><div class="bubble-user">{safe}</div></div>', unsafe_allow_html=True)
+    picture = ""
+    if thumb and thumb.startswith("data:image/"):
+        picture = f'<img class="bubble-img" src="{thumb}" alt="{html.escape(image_name or "image", quote=True)}">'
+    elif image_name:
+        picture = (f'<div class="bubble-file"><span class="material-symbols-outlined">image</span>'
+                   f'{html.escape(image_name)}</div>')
+    st.markdown(f'<div class="msg-user"><div class="bubble-user">{picture}{safe}</div></div>', unsafe_allow_html=True)
+
+
+# =====================================================================
+# Stop generating
+# =====================================================================
+# While an answer is written, a "Stop" pill floats over the message box. Clicking it makes Streamlit
+# end this run and start a new one. The text written so far is kept in session state as it streams,
+# and the new run saves it as the answer (DisplayResultStreamlit._save_stopped_answer).
+
+def _request_stop():
+    st.session_state.stop_requested = True
+
+
+def _show_stop_button():
+    slot = st.bottom.empty()           # the message box's own area at the bottom of the page
+    with slot.container(key="stopgen"):
+        st.button("Stop", icon=":material/stop_circle:", key="stop_gen_btn", on_click=_request_stop,
+                  help="Stop generating")
+    return slot
+
+
+def _keep_partial(text: str):
+    st.session_state.partial_answer = {"cid": st.session_state.get("current_conversation_id"), "text": text}
+
+
+def _drop_partial():
+    st.session_state.pop("partial_answer", None)
 
 
 # =====================================================================
@@ -141,6 +179,7 @@ def stream_graph_answer(
     # the trace sits UNDER the answer (a small "✓ 3 steps · 2.5s" line next to the actions)
     trace = st.status("Thinking…", expanded=False) if show_trace else None
     trace_box = trace.empty() if trace is not None else None
+    stop = _show_stop_button()
 
     answer = ""
     fallback_answer = ""  # complete AIMessage from node output, if tokens didn't stream
@@ -160,6 +199,7 @@ def stream_graph_answer(
                     and meta.get("langgraph_node") in answer_nodes
                 ):
                     answer += chunk.content
+                    _keep_partial(answer)
                     placeholder.markdown(clean_markdown(answer) + " ▌")
                 continue
 
@@ -193,6 +233,7 @@ def stream_graph_answer(
                             pdf_citations.extend(m.artifact)
                         # any text before the tool call wasn't the final answer
                         answer, fallback_answer = "", ""
+                        _keep_partial("")
                         render_thinking(placeholder)
                     elif isinstance(m, AIMessage) and isinstance(m.content, str) and m.content:
                         fallback_answer = m.content
@@ -201,10 +242,14 @@ def stream_graph_answer(
             trace.update(label="Run failed", state="error")
         slot.empty()
         busy.empty()
+        stop.empty()
+        _drop_partial()
         st.error(friendly_error(e))
         return ""
 
     busy.empty()
+    stop.empty()
+    _drop_partial()
     elapsed = time.perf_counter() - started
     if trace is not None:
         if paused:
@@ -225,9 +270,101 @@ def stream_graph_answer(
     return answer
 
 
+def stream_llm_answer(llm, messages: list, card_key: str) -> str:
+    """Like stream_graph_answer, for one direct model call (questions about a picture)."""
+    busy = st.empty()
+    busy.markdown(BUSY_HTML, unsafe_allow_html=True)
+    slot = st.empty()
+    with slot.container(key=card_key):
+        st.markdown(AI_HEAD, unsafe_allow_html=True)
+        placeholder = st.empty()
+        render_thinking(placeholder)
+    stop = _show_stop_button()
+    raw = ""
+    try:
+        for chunk in llm.stream(messages):
+            text = chunk.content if isinstance(chunk.content, str) else ""
+            if not text:
+                continue
+            raw += text
+            shown = vision.strip_thinking(raw)
+            _keep_partial(shown)
+            if shown.strip():
+                placeholder.markdown(clean_markdown(shown) + " ▌")
+    except Exception as e:
+        slot.empty()
+        busy.empty()
+        stop.empty()
+        _drop_partial()
+        st.error(friendly_error(e))
+        return ""
+    busy.empty()
+    stop.empty()
+    _drop_partial()
+    answer = vision.strip_thinking(raw).strip()
+    if not answer:
+        slot.empty()
+        return ""
+    placeholder.markdown(clean_markdown(answer))
+    return answer
+
+
 # =====================================================================
 # Widget callbacks (run before the next rerun)
 # =====================================================================
+
+def _image_of(conversation_id, index: int):
+    return (st.session_state.get("msg_images") or {}).get(f"{conversation_id}:{index}")
+
+
+def _rewind(conversation_id: int, index: int, text: str, usecase: str):
+    """
+    Regenerate / Edit: the chat goes back to just before message `index` (your question), then `text`
+    is sent as a new message. A picture attached to that question goes along again while this
+    session still has it.
+    """
+    user = st.session_state.authenticated_user
+    if (st.session_state.get("current_conversation_id") != conversation_id
+            or not db_utils.owns_conversation(user["id"], conversation_id)):
+        return
+    image = _image_of(conversation_id, index)
+    db_utils.hide_messages_from(conversation_id, index)
+    st.session_state.chat_history = st.session_state.chat_history[:index]
+    images = st.session_state.get("msg_images") or {}
+    for key in [k for k in images if k.startswith(f"{conversation_id}:") and int(k.split(":")[1]) >= index]:
+        images.pop(key)
+    if usecase == "Netra Agent":
+        # the agent's own memory of this chat is rebuilt from the saved messages on the next turn
+        from src.langgraphagenticai.memory.checkpointer import delete_thread
+        delete_thread(conversation_id)
+    st.session_state.editing = None
+    st.session_state.pending_prompt = text
+    st.session_state.pending_image = image
+
+
+def _regenerate(conversation_id: int, answer_index: int, usecase: str):
+    history = st.session_state.chat_history
+    question_index = answer_index - 1
+    if not 0 <= question_index < len(history) or history[question_index][0] != "user":
+        return
+    question, _ = vision.split_image_note(history[question_index][1])
+    _rewind(conversation_id, question_index, question, usecase)
+
+
+def _start_edit(conversation_id: int, index: int):
+    st.session_state.editing = (conversation_id, index)
+
+
+def _cancel_edit():
+    st.session_state.editing = None
+
+
+def _send_edit(conversation_id: int, index: int, key: str, usecase: str):
+    text = (st.session_state.get(key) or "").strip()
+    if not text:
+        st.session_state.pending_toast = "The message is empty."
+        return
+    _rewind(conversation_id, index, text, usecase)
 
 def _switch_mode(usecase: str):
     """A mode chip on the phone welcome screen (the sidebar with the modes starts closed on phones)."""
@@ -303,10 +440,12 @@ def _live_job_view(job_id: str):
 # =====================================================================
 
 class DisplayResultStreamlit:
-    def __init__(self, usecase, graph, user_message):
+    def __init__(self, usecase, graph, user_message, image: dict = None, api_key: str = None):
         self.usecase = usecase
         self.graph = graph
         self.user_message = user_message
+        self.image = image           # {"uri", "thumb", "name"} when a picture came with the message
+        self.api_key = api_key
         self._last_run_id = None
         self._job = None             # latest background job of this chat (Deep Research / AI News)
         self._job_started = False
@@ -367,8 +506,14 @@ class DisplayResultStreamlit:
         if cid is None:
             return
         # one small row: Copy (one click, straight to the clipboard), Share, and Download for reports
+        history = st.session_state.chat_history
+        can_regenerate = (self.usecase in CHAT_MODES and self.graph is not None and index == len(history) - 1
+                          and index > 0 and history[index - 1][0] == "user")
         with st.container(key=f"msgactions_{index}", horizontal=True, vertical_alignment="center", gap="small"):
             st.html(copy_button_html(content, f"{cid}-{index}"), width="content", unsafe_allow_javascript=True)
+            if can_regenerate:
+                st.button("Regenerate", icon=":material/refresh:", key=f"regen_{cid}_{index}",
+                          help="Write this answer again", on_click=_regenerate, args=(cid, index, self.usecase))
             self._render_share(cid, index, content)
             if self.usecase in REPORT_MODES:
                 st.download_button(
@@ -511,6 +656,7 @@ class DisplayResultStreamlit:
 
     # ---------------- entry point ----------------
     def display_result_on_ui(self):
+        self._save_stopped_answer()
         history = st.session_state.chat_history
         if self.usecase in BACKGROUND_MODES:
             self._job = jobs.latest_for(st.session_state.current_conversation_id)
@@ -521,7 +667,7 @@ class DisplayResultStreamlit:
 
         for index, (role, message) in enumerate(history):
             if role == "user":
-                render_user_message(message)
+                self._render_user(message, index)
             else:
                 self._render_assistant(message, index)
 
@@ -534,12 +680,59 @@ class DisplayResultStreamlit:
             "Deep Research": self._run_deep_research,
         }.get(self.usecase)
         if handler and self.graph is not None:   # graph is None when only showing saved history (no API key)
-            handler()
+            if self.image is not None and self.usecase in VISION_MODES:
+                self._run_vision()
+            else:
+                handler()
         if self.usecase in BACKGROUND_MODES and not self._job_started:
             self._render_job_state()
 
         if self.usecase == "AI News" and st.session_state.chat_history:
             self._render_news_again()
+
+    def _save_stopped_answer(self):
+        """'Stop' was clicked while an answer was being written: keep what was written so far."""
+        stopped = st.session_state.pop("stop_requested", False)
+        partial = st.session_state.pop("partial_answer", None)
+        cid = st.session_state.current_conversation_id
+        history = st.session_state.chat_history
+        if not stopped or not partial or cid is None or partial.get("cid") != cid:
+            return
+        if not history or history[-1][0] != "user":
+            return
+        text = (partial.get("text") or "").strip()
+        self._persist("assistant", f"{text}\n\n*Stopped*" if text else "*Stopped before answering.*")
+        if self.usecase == "Netra Agent":
+            # the interrupted run may have left a half-finished tool call in the agent's memory;
+            # it is rebuilt from the saved messages on the next turn instead
+            from src.langgraphagenticai.memory.checkpointer import delete_thread
+            delete_thread(cid)
+
+    def _render_user(self, content: str, index: int):
+        """Your message. In chat modes an Edit button (shown on hover) lets you change it and send it again."""
+        cid = st.session_state.current_conversation_id
+        question, image_name = vision.split_image_note(content)
+        image = _image_of(cid, index) or {}
+        editable = (self.usecase in CHAT_MODES and cid is not None and self.graph is not None
+                    and not self.user_message)
+        if editable and st.session_state.get("editing") == (cid, index):
+            key = f"edit_text_{cid}_{index}"
+            with st.container(key=f"useredit_{index}"):
+                st.text_area("Edit your message", value=question, key=key, label_visibility="collapsed")
+                if image_name:
+                    st.caption("The picture is sent again with it." if image.get("uri")
+                               else "The picture isn't kept after a reload, so only the text is sent.")
+                with st.container(horizontal=True, horizontal_alignment="right", gap="small"):
+                    st.button("Cancel", key=f"edit_cancel_{cid}_{index}", on_click=_cancel_edit)
+                    st.button("Send", type="primary", icon=":material/send:", key=f"edit_send_{cid}_{index}",
+                              on_click=_send_edit, args=(cid, index, key, self.usecase))
+            return
+        with st.container(key=f"usermsg_{index}"):
+            render_user_message(question, image_name, image.get("thumb"))
+            if editable:
+                with st.container(key=f"useractions_{index}", horizontal=True, horizontal_alignment="right"):
+                    st.button("Edit", icon=":material/edit:", key=f"edit_{cid}_{index}",
+                              help="Edit and send again", on_click=_start_edit, args=(cid, index))
 
     # ---------------- modes ----------------
     def _start_turn(self) -> bool:
@@ -577,6 +770,36 @@ class DisplayResultStreamlit:
             show_sources=True, show_trace=True, card_key=self._next_card_key(),
         )
         self._persist_answer(answer)
+
+    def _run_vision(self):
+        """A picture came with the message: a vision model answers, with the chat so far as context."""
+        image = self.image
+        question = (self.user_message or "").strip() or vision.DEFAULT_QUESTION
+        self._ensure_conversation(question)
+        cid = st.session_state.current_conversation_id
+        index = len(st.session_state.chat_history)
+        st.session_state.setdefault("msg_images", {})[f"{cid}:{index}"] = image   # thumbnail + resend
+        render_user_message(question, image["name"], image["thumb"])
+        self._persist("user", vision.with_image_note(question, image["name"]))
+
+        system = SystemMessage(content=(
+            "You are Netra, a helpful AI assistant that can see images. Look carefully at the picture the "
+            "user attached: read any text, numbers, code, tables or chart values exactly, describe what "
+            "matters for their question, and say plainly when something is too small or unclear to read "
+            "instead of guessing. Answer in clear markdown." + self._memory_note()
+        ))
+        past = self._history_as_messages()[:-1]
+        current = HumanMessage(content=[
+            {"type": "text", "text": question},
+            {"type": "image_url", "image_url": {"url": image["uri"]}},
+        ])
+        answer = stream_llm_answer(vision.vision_llm(self.api_key), [system] + past + [current],
+                                   card_key=self._next_card_key())
+        self._persist_answer(answer)
+        if self.usecase == "Netra Agent":
+            # the agent picks this exchange up from the saved chat on its next turn
+            from src.langgraphagenticai.memory.checkpointer import delete_thread
+            delete_thread(cid)
 
     def _run_basic_chatbot(self):
         if not self._start_turn():

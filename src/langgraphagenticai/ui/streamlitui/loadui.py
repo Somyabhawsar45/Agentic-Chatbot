@@ -250,7 +250,7 @@ class LoadStreamlitUI:
     def _render_usecase_nav(self):
         st.markdown('<div class="sidebar-label">Modes</div>', unsafe_allow_html=True)
 
-        # one container for all modes: a list on big screens, a two-column grid on phones (theme.py)
+        # one container for all modes (a single column, tighter on phones: theme.py)
         with st.container(key="navgrid"):
             for internal_value, icon, label in NAV_ITEMS:
                 slug = slugify(internal_value)
