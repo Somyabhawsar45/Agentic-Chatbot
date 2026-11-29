@@ -19,7 +19,8 @@ def html_block(markup: str) -> str:
 FONTS = """
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- one variable-weight Inter file covers every weight used (400-700) instead of four separate files -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
 <!-- display=block: icons stay blank for a moment instead of showing their names ("travel_explore") while the font loads -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0&display=block" />
 """
@@ -75,8 +76,6 @@ section[data-testid="stSidebar"]{
     background: var(--sidebar-bg) !important;
     border-right: 1px solid var(--border) !important;
 }
-/* fixed width only while open: forcing it on a collapsed sidebar left a 264px gap beside the chat */
-section[data-testid="stSidebar"][data-collapsed="false"]{ width: 264px !important; min-width: 264px !important; }
 section[data-testid="stSidebar"] > div{ background: transparent !important; padding-top: .6rem; }
 section[data-testid="stSidebar"] hr{ border-color: var(--border); margin: 12px 0; }
 
@@ -686,7 +685,6 @@ div[data-testid="stElementContainer"]:has(.pop-mark){ display: none; }
 /* ---------- FLOATING SIDEBAR ---------- */
 /* The sidebar is a rounded glass panel floating over the aurora, with a quiet hairline border. */
 section[data-testid="stSidebar"]{ background: transparent !important; border-right: none !important; }
-section[data-testid="stSidebar"][data-collapsed="false"]{ width: 284px !important; min-width: 284px !important; }
 section[data-testid="stSidebar"] [data-testid="stSidebarContent"]{
     margin: 10px 0 10px 10px; width: calc(100% - 10px) !important; height: calc(100% - 20px) !important;
     border-radius: 18px; background: rgba(15,17,25,.88) !important; border: 1px solid rgba(255,255,255,.06);
@@ -822,7 +820,6 @@ div[class*="st-key-msgactions_"]:focus-within{ opacity: 1 !important; }
 /* ---------- POLISH: calmer sidebar, chat and menus ---------- */
 /* Sidebar: a soft floating panel (inset, rounded, faint border; no glow) */
 section[data-testid="stSidebar"]{ background: transparent !important; border-right: none !important; }
-section[data-testid="stSidebar"][data-collapsed="false"]{ width: 280px !important; min-width: 280px !important; }
 section[data-testid="stSidebar"] [data-testid="stSidebarContent"]{
     margin: 8px 0 8px 8px !important; width: calc(100% - 8px) !important; height: calc(100% - 16px) !important;
     border-radius: 16px !important; background: #111116 !important; border: 1px solid #22222b !important;
@@ -1004,7 +1001,6 @@ div[class*="st-key-newsagain_row"] button:hover{ border-color: var(--accent) !im
 
 /* ---------- PHONES ---------- */
 @media (max-width: 640px){
-    section[data-testid="stSidebar"][data-collapsed="false"]{ width: min(86vw, 320px) !important; min-width: min(86vw, 320px) !important; }
     div[class*="st-key-ai_msg_"]{ padding-left: 32px !important; }
     div[class*="st-key-ai_msg_"]:has(.thinking) .thinking{ margin-left: -32px; }
     .stMain [data-testid="stExpander"], .src-row, .cite-row{ margin-left: 32px !important; }
@@ -1027,9 +1023,121 @@ div[class*="st-key-newsagain_row"] button:hover{ border-color: var(--accent) !im
     .rp-step{ min-width: 0; }
 }
 
+/* ---------- ROUND 4: resizable sidebar, phone welcome that fits, clean top bar ---------- */
+/* Sidebar width: Streamlit's own drag handle on the right edge sets the width. It is only kept
+   within sensible limits here (a fixed !important width used to switch the handle off). */
+section[data-testid="stSidebar"][data-collapsed="false"]{ min-width: 232px !important; max-width: min(480px, 92vw) !important; }
+section[data-testid="stSidebar"] > div:last-child[style*="col-resize"],
+section[data-testid="stSidebar"] div[style*="col-resize"]{ z-index: 8; touch-action: none; }
+section[data-testid="stSidebar"] div[style*="col-resize"]::after{
+    content: ""; position: absolute; top: 50%; left: 2px; width: 3px; height: 44px; transform: translateY(-50%);
+    border-radius: 3px; background: var(--border-strong); opacity: 0; transition: opacity .15s ease, background .15s ease;
+}
+section[data-testid="stSidebar"]:hover div[style*="col-resize"]::after{ opacity: 1; }
+section[data-testid="stSidebar"] div[style*="col-resize"]:hover::after{ background: var(--accent); }
+/* the panel is exactly as tall as the visible screen (phone browsers' address bars included) */
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"]{ max-height: calc(100dvh - 16px); }
+
+div[class*="st-key-navgrid"]{ gap: 3px !important; }
+/* the Recent list sits right under its label (Streamlit's 16px block gap left an empty band there) */
+section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] [data-testid="stVerticalBlock"]{ gap: 3px; }
+section[data-testid="stSidebar"] .hist-group{ margin-top: 8px; }
+/* Modes: a compact two-column grid on phones and short screens, so Recent chats keep their room */
+@media (max-width: 640px), (max-height: 760px){
+    div[class*="st-key-navgrid"]{ display: grid !important; grid-template-columns: 1fr 1fr; gap: 3px 4px !important; }
+    div[class*="st-key-navgrid"] > *{ min-width: 0; }
+    div[class*="st-key-navitem_"] button{ padding: 5px 9px !important; }
+    div[class*="st-key-navitem_"] button > div > span{ gap: 7px !important; }
+    div[class*="st-key-navitem_"] button p{ font-size: 12.5px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    div[class*="st-key-navitem_"] button [data-testid="stIconMaterial"]{ font-size: 16px !important; }
+    .sidebar-label{ margin: 12px 0 5px 8px; }
+    div[class*="st-key-newchat_wrap"] button{ margin-top: 8px; }
+}
+
+/* A message that is being answered: the old welcome screen (greyed out while Netra works) disappears
+   instead of sitting faded under the answer. */
+.stMain [data-stale="true"]:is(:has(.hero), [class*="st-key-starter_btn_"], [class*="st-key-modechip_"], [class*="st-key-sample_pdf_btn"]){ display: none; }
+
+/* Phones: the welcome screen fits above the message box with no scrolling */
+@media (max-width: 640px){
+    .block-container{ padding-top: 3.1rem !important; padding-bottom: 8px !important; }
+    .hero{ padding: 0 0 8px 0 !important; }
+    .hero-badge{ width: 46px; height: 46px; border-radius: 14px; margin-bottom: 10px; }
+    .hero-badge .netra-eye{ --eye: 46px !important; }
+    .hero-title{ font-size: 21px; line-height: 1.25; margin-bottom: 6px; padding: 0 6px; }
+    .hero-sub{ font-size: 12.5px; line-height: 1.45; padding: 0 8px; }
+    .hero-hint{ margin-top: 8px; font-size: 12px; }
+    /* the other modes: one row of chips that scrolls sideways, fading out at the edges */
+    .stMain [data-testid="stLayoutWrapper"]:has(> div[class*="st-key-mode_chips"]){ margin: 2px -14px 10px -14px !important; }
+    div[class*="st-key-mode_chips"]{
+        flex-wrap: nowrap !important; justify-content: flex-start !important; overflow-x: auto; overflow-y: hidden;
+        padding: 0 14px; gap: 6px !important; scrollbar-width: none; scroll-snap-type: x proximity;
+        -webkit-mask: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent);
+                mask: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent);
+    }
+    div[class*="st-key-mode_chips"]::-webkit-scrollbar{ display: none; }
+    div[class*="st-key-mode_chips"] > div{ flex: 0 0 auto !important; scroll-snap-align: start; }
+    div[class*="st-key-mode_chips"] button{ white-space: nowrap; }
+    /* starter cards: one line each, close together */
+    .stMain [data-testid="stHorizontalBlock"]:has(div[class*="st-key-starter_"]),
+    .stMain [data-testid="stColumn"]:has(div[class*="st-key-starter_"]) [data-testid="stVerticalBlock"]{ gap: 7px !important; }
+    div[class*="st-key-starter_"] button{ min-height: 0 !important; padding: 8px 34px 8px 9px !important; border-radius: 12px !important; }
+    div[class*="st-key-starter_"] button [data-testid="stMarkdownContainer"]{ min-width: 0; flex: 1 1 auto; overflow: hidden; }
+    div[class*="st-key-starter_"] button p{ font-size: 13px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    div[class*="st-key-starter_"] button [data-testid="stIconMaterial"]{ padding: 5px; font-size: 16px !important; border-radius: 8px; }
+    div[class*="st-key-starter_"] button::after{ opacity: .55; transform: translate(0, -50%); right: 11px; font-size: 16px; }
+    div[class*="st-key-sample_pdf"] button{ margin: 0 0 8px 0; }
+
+    /* the top bar: Streamlit's "Running… Stop" and the hosting site's Fork / GitHub buttons used to sit on
+       top of the text while scrolling. Netra shows its own "Working…" state, so they are hidden, and the
+       bar gets a background so scrolled text slides under it instead of through it. */
+    [data-testid="stStatusWidget"], [data-testid="stToolbarActions"], [data-testid="stAppDeployButton"]{ display: none !important; }
+    header[data-testid="stHeader"]{
+        background: linear-gradient(to bottom, var(--bg) 58%, rgba(10,10,10,0)) !important; height: 3.2rem !important;
+    }
+    /* account menu opens above the account row without covering the whole chat list */
+    [data-testid="stPopoverBody"]:has(.acct-head){ width: min(290px, calc(100vw - 32px)) !important; }
+}
+/* shorter phones: drop the description first, then the extra example questions */
+@media (max-width: 640px) and (max-height: 760px){
+    .hero-sub{ display: none; }
+    .hero-badge{ width: 40px; height: 40px; margin-bottom: 8px; }
+    .hero-badge .netra-eye{ --eye: 40px !important; }
+}
+@media (max-width: 640px) and (max-height: 620px){
+    div[class*="st-key-starter_3"], .stMain [data-testid="stElementContainer"]:has(> div[class*="st-key-starter_3"]){ display: none !important; }
+    .stMain [data-testid="stLayoutWrapper"]:has(> div[class*="st-key-starter_3"]){ display: none !important; }
+}
+@media (max-width: 640px) and (max-height: 540px){
+    .stMain [data-testid="stLayoutWrapper"]:has(> div[class*="st-key-starter_2"]){ display: none !important; }
+    .hero-badge{ display: none; }
+}
+/* phones on their side and other very short screens */
+@media (min-width: 641px) and (max-height: 560px){
+    .hero{ padding: 0 0 8px 0 !important; }
+    .hero-badge{ display: none; }
+    .hero-sub, .hero .caps{ display: none; }
+    div[class*="st-key-starter_"] button{ min-height: 0 !important; padding: 8px 34px 8px 10px !important; }
+}
+
 /* respect "reduce motion" settings */
 @media (prefers-reduced-motion: reduce){
     *, *::before, *::after{ animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 </style>
 """
+
+
+def minify_css(markup: str) -> str:
+    """
+    Smaller stylesheet for the browser: drops /* comments */ and extra whitespace, and puts it on one
+    line. Spaces around ':' and '>' are kept on purpose ("div :not(pre)" is not "div:not(pre)").
+    """
+    import re
+    markup = re.sub(r"/\*.*?\*/", "", markup, flags=re.S)
+    markup = re.sub(r"\s+", " ", markup)
+    markup = re.sub(r"\s*([{};])\s*", r"\1", markup)
+    return markup.replace(";}", "}").strip()
+
+
+CSS = minify_css(CSS)

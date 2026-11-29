@@ -21,6 +21,29 @@ WEB_MODES = ["Chatbot With Web", "AI News", "Netra Agent", "Deep Research"]
 LOGO_PATH = Path(__file__).resolve().parents[4] / "assets" / "logo.png"
 
 
+# Phones: like ChatGPT / Claude, picking a mode, a chat or "New chat" closes the sidebar, and so does
+# tapping the chat beside it. Installed once per page (the flag survives Streamlit reruns).
+PHONE_SIDEBAR_JS = """<span class="pop-mark"></span><script>(function(){
+if (window.__netraSidebar) return; window.__netraSidebar = true;
+const PHONE = 640;
+function openSidebar(){ return document.querySelector('section[data-testid="stSidebar"][data-collapsed="false"]'); }
+function closeSidebar(){
+  const b = document.querySelector('[data-testid="stSidebarCollapseButton"] button');
+  if (b && openSidebar()) b.click();
+}
+document.addEventListener('click', function(e){
+  if (window.innerWidth > PHONE || !openSidebar()) return;
+  const t = e.target;
+  if (t.closest('section[data-testid="stSidebar"]')) {
+    if (t.closest('[class*="st-key-navitem_"] button, [class*="st-key-newchat_wrap"] button, [class*="st-key-convo_"] button'))
+      setTimeout(closeSidebar, 120);
+  } else if (t.closest('.stMain')) {
+    closeSidebar();
+  }
+}, true);
+})();</script>"""
+
+
 def get_default_secret(name: str) -> str:
     """App-owned key from Streamlit secrets, falling back to an env var / .env."""
     try:
@@ -186,6 +209,7 @@ class LoadStreamlitUI:
                 st.session_state[key] = value
 
         st.markdown(FONTS + CSS, unsafe_allow_html=True)
+        st.html(PHONE_SIDEBAR_JS, unsafe_allow_javascript=True)
 
         if st.session_state.get("pending_toast"):
             st.toast(st.session_state.pending_toast)
@@ -226,12 +250,14 @@ class LoadStreamlitUI:
     def _render_usecase_nav(self):
         st.markdown('<div class="sidebar-label">Modes</div>', unsafe_allow_html=True)
 
-        for internal_value, icon, label in NAV_ITEMS:
-            slug = slugify(internal_value)
-            with st.container(key=f"navitem_{slug}"):
-                if st.button(label, icon=f":material/{icon}:", key=f"nav_{slug}", width="stretch"):
-                    st.session_state.selected_usecase_value = internal_value
-                    st.rerun()
+        # one container for all modes: a list on big screens, a two-column grid on phones (theme.py)
+        with st.container(key="navgrid"):
+            for internal_value, icon, label in NAV_ITEMS:
+                slug = slugify(internal_value)
+                with st.container(key=f"navitem_{slug}"):
+                    if st.button(label, icon=f":material/{icon}:", key=f"nav_{slug}", width="stretch"):
+                        st.session_state.selected_usecase_value = internal_value
+                        st.rerun()
 
         # active highlight: a filled blue pill. The sidebar's <style> comes BEFORE the main stylesheet in
         # the page, so it can't win on order; the extra `section[...]` makes it more specific instead.
@@ -309,7 +335,8 @@ class LoadStreamlitUI:
         usecase = self.user_controls["selected_usecase"]
         with st.container(key=f"histitem_{state}_{stage}_{convo_id}", horizontal=True,
                           vertical_alignment="center", gap="small"):
-            st.button(truncate(convo["title"], 30), key=f"convo_{stage}_{convo_id}", width="stretch",
+            # long enough for a widened sidebar; CSS ends it with "…" where it doesn't fit
+            st.button(truncate(convo["title"], 70), key=f"convo_{stage}_{convo_id}", width="stretch",
                       help=convo["title"], on_click=_open_conversation, args=(convo_id,),
                       icon=":material/keep:" if pinned else None)
             with st.popover("", icon=":material/more_horiz:", help="Chat options"):
