@@ -1042,14 +1042,13 @@ div[class*="st-key-navgrid"]{ gap: 3px !important; }
 /* the Recent list sits right under its label (Streamlit's 16px block gap left an empty band there) */
 section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] [data-testid="stVerticalBlock"]{ gap: 3px; }
 section[data-testid="stSidebar"] .hist-group{ margin-top: 8px; }
-/* Modes: a compact two-column grid on phones and short screens, so Recent chats keep their room */
+/* Modes: one column everywhere; on phones and short screens the rows are a little tighter,
+   so Recent chats keep their room */
 @media (max-width: 640px), (max-height: 760px){
-    div[class*="st-key-navgrid"]{ display: grid !important; grid-template-columns: 1fr 1fr; gap: 3px 4px !important; }
-    div[class*="st-key-navgrid"] > *{ min-width: 0; }
-    div[class*="st-key-navitem_"] button{ padding: 5px 9px !important; }
-    div[class*="st-key-navitem_"] button > div > span{ gap: 7px !important; }
-    div[class*="st-key-navitem_"] button p{ font-size: 12.5px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    div[class*="st-key-navitem_"] button [data-testid="stIconMaterial"]{ font-size: 16px !important; }
+    div[class*="st-key-navgrid"]{ gap: 1px !important; }
+    div[class*="st-key-navitem_"] button{ padding: 4px 12px !important; }
+    div[class*="st-key-navitem_"] button p{ font-size: 13px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    div[class*="st-key-navitem_"] button [data-testid="stIconMaterial"]{ font-size: 17px !important; }
     .sidebar-label{ margin: 12px 0 5px 8px; }
     div[class*="st-key-newchat_wrap"] button{ margin-top: 8px; }
 }
@@ -1119,6 +1118,57 @@ section[data-testid="stSidebar"] .hist-group{ margin-top: 8px; }
     .hero-sub, .hero .caps{ display: none; }
     div[class*="st-key-starter_"] button{ min-height: 0 !important; padding: 8px 34px 8px 10px !important; }
 }
+
+/* ---------- STOP / EDIT / PICTURES ---------- */
+/* "Stop" pill: floats centred just above the message box while an answer is being written */
+[data-testid="stBottomBlockContainer"]{ position: relative; }
+[data-testid="stBottom"] [data-testid="stLayoutWrapper"]:has(> div[class*="st-key-stopgen"]){
+    position: absolute; top: -46px; left: 50%; transform: translateX(-50%); width: auto !important; z-index: 6;
+}
+[data-testid="stBottom"] [data-stale="true"]:has(div[class*="st-key-stopgen"]),
+[data-testid="stBottom"] [data-testid="stLayoutWrapper"]:has(> div[class*="st-key-stopgen"]):has([data-stale="true"]){ display: none; }
+div[class*="st-key-stopgen"] button{
+    background: rgba(18,18,22,.92) !important; border: 1px solid var(--border-strong) !important;
+    border-radius: 999px !important; padding: 5px 14px 5px 10px !important; min-height: 0 !important;
+    box-shadow: 0 6px 20px rgba(0,0,0,.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+div[class*="st-key-stopgen"] button p{ font-size: 13px !important; color: var(--text) !important; font-weight: 600 !important; }
+div[class*="st-key-stopgen"] button [data-testid="stIconMaterial"]{ color: var(--accent-2) !important; font-size: 18px !important; }
+div[class*="st-key-stopgen"] button:hover{ border-color: var(--accent) !important; }
+
+/* your messages: an Edit button under the bubble, shown on hover (always on touch screens) */
+div[class*="st-key-usermsg_"]{ gap: 0 !important; }
+div[class*="st-key-usermsg_"] .msg-user{ margin-bottom: 2px; }
+div[class*="st-key-useractions_"]{ opacity: 0; transition: opacity .15s ease; margin: -2px 0 6px 0; }
+div[class*="st-key-usermsg_"]:hover div[class*="st-key-useractions_"],
+div[class*="st-key-useractions_"]:focus-within{ opacity: 1; }
+div[class*="st-key-useractions_"] button{
+    background: transparent !important; border: none !important; box-shadow: none !important;
+    padding: 2px 8px !important; min-height: 0 !important; border-radius: 8px !important;
+}
+div[class*="st-key-useractions_"] button p{ font-size: 12px !important; color: var(--text-3) !important; }
+div[class*="st-key-useractions_"] button [data-testid="stIconMaterial"]{ font-size: 15px !important; color: var(--text-4) !important; }
+div[class*="st-key-useractions_"] button:hover{ background: var(--surface) !important; }
+div[class*="st-key-useractions_"] button:hover p, div[class*="st-key-useractions_"] button:hover [data-testid="stIconMaterial"]{ color: var(--text) !important; }
+@media (hover: none){ div[class*="st-key-useractions_"]{ opacity: .8; } }
+
+/* editing a message in place */
+div[class*="st-key-useredit_"]{
+    margin: 8px 0 14px auto; width: min(100%, 620px) !important; padding: 10px; gap: 8px !important;
+    background: #16171d; border: 1px solid rgba(79,142,247,.45); border-radius: 16px;
+}
+div[class*="st-key-useredit_"] textarea{ background: transparent !important; color: var(--text) !important; font-size: 14px !important; min-height: 72px; }
+div[class*="st-key-useredit_"] [data-baseweb="textarea"]{ border: none !important; background: transparent !important; }
+div[class*="st-key-useredit_"] button{ min-height: 32px !important; padding: 3px 14px !important; border-radius: 999px !important; }
+div[class*="st-key-useredit_"] button[kind="secondary"]{ background: transparent !important; border: 1px solid var(--border-strong) !important; }
+
+/* a picture in your message */
+.bubble-img{ display: block; max-width: min(260px, 100%); max-height: 260px; width: auto; height: auto;
+    border-radius: 12px; margin: 2px 0 8px auto; border: 1px solid rgba(255,255,255,.08); object-fit: contain; }
+.bubble-file{ display: flex; width: fit-content; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2);
+    background: rgba(255,255,255,.05); border: 1px solid var(--border-strong); border-radius: 9px;
+    padding: 3px 9px 3px 6px; margin-bottom: 6px; }
+.bubble-file .material-symbols-outlined{ font-size: 15px; color: var(--accent-2); }
 
 /* respect "reduce motion" settings */
 @media (prefers-reduced-motion: reduce){
