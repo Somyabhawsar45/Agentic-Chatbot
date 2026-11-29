@@ -1060,7 +1060,8 @@ section[data-testid="stSidebar"] .hist-group{ margin-top: 8px; }
 /* Phones: the welcome screen fits above the message box with no scrolling */
 @media (max-width: 640px){
     .block-container{ padding-top: 3.1rem !important; padding-bottom: 8px !important; }
-    .hero{ padding: 0 0 8px 0 !important; }
+    /* taller phones: the welcome sits in the middle of the free space instead of hugging the top */
+    .hero{ padding: clamp(0px, calc((100dvh - 600px) / 2), 120px) 0 8px 0 !important; }
     .hero-badge{ width: 46px; height: 46px; border-radius: 14px; margin-bottom: 10px; }
     .hero-badge .netra-eye{ --eye: 46px !important; }
     .hero-title{ font-size: 21px; line-height: 1.25; margin-bottom: 6px; padding: 0 6px; }
@@ -1103,11 +1104,11 @@ section[data-testid="stSidebar"] .hist-group{ margin-top: 8px; }
     .hero-badge{ width: 40px; height: 40px; margin-bottom: 8px; }
     .hero-badge .netra-eye{ --eye: 40px !important; }
 }
-@media (max-width: 640px) and (max-height: 620px){
+@media (max-width: 640px) and (max-height: 540px){
     div[class*="st-key-starter_3"], .stMain [data-testid="stElementContainer"]:has(> div[class*="st-key-starter_3"]){ display: none !important; }
     .stMain [data-testid="stLayoutWrapper"]:has(> div[class*="st-key-starter_3"]){ display: none !important; }
 }
-@media (max-width: 640px) and (max-height: 540px){
+@media (max-width: 640px) and (max-height: 470px){
     .stMain [data-testid="stLayoutWrapper"]:has(> div[class*="st-key-starter_2"]){ display: none !important; }
     .hero-badge{ display: none; }
 }
@@ -1117,6 +1118,36 @@ section[data-testid="stSidebar"] .hist-group{ margin-top: 8px; }
     .hero-badge{ display: none; }
     .hero-sub, .hero .caps{ display: none; }
     div[class*="st-key-starter_"] button{ min-height: 0 !important; padding: 8px 34px 8px 10px !important; }
+}
+
+/* ---------- PHONES: a one-line message box ---------- */
+/* Streamlit puts the text on one row and +, mic and send on a second row, which made the box about
+   115px tall on a phone. Here everything sits on one line ([+] text [mic][send]) and grows only when
+   you type several lines. The space under it is just enough to clear Streamlit Cloud's corner badge. */
+@media (max-width: 640px){
+    [data-testid="stBottomBlockContainer"]{ padding: 6px 12px 12px 12px !important; }
+    .netra-embedded [data-testid="stBottomBlockContainer"]{ padding-bottom: 50px !important; }
+    [data-testid="stChatInput"]{ border-radius: 26px !important; }
+    [data-testid="stChatInput"] > div{ padding: 6px 8px 6px 12px !important; }
+    [data-testid="stChatInput"] > div > div{ flex-direction: row !important; align-items: flex-end !important; gap: 6px !important; }
+    [data-testid="stChatInput"] > div > div > div:has(> textarea){ flex: 1 1 auto; min-width: 0; align-self: center; }
+    [data-testid="stChatInput"] > div > div > div:has([data-testid="stChatInputSubmitButton"]){ display: contents !important; }
+    [data-testid="stChatInput"] div:has(> [data-testid="stChatInputFileUploadButton"]){ order: -1; align-self: flex-end; height: 34px; align-items: center; }
+    [data-testid="stChatInput"] div:has(> [data-testid="stChatInputSubmitButton"]){ align-self: flex-end; height: 34px; align-items: center; gap: 4px !important; }
+    [data-testid="stChatInput"] textarea{
+        /* one line high, growing with what you type up to 30% of the screen (field-sizing: Chrome,
+           Edge, Safari 26+; older browsers keep one line and scroll inside it) */
+        field-sizing: content; height: auto !important;
+        min-height: 34px !important; max-height: 30vh !important; padding: 7px 0 !important;
+        font-size: 16px !important; line-height: 20px !important;   /* 16px: iPhones don't zoom in when you tap the box */
+    }
+    /* empty box: one line, even when the hint text is longer than the box */
+    [data-testid="stChatInput"] textarea:placeholder-shown{ field-sizing: fixed; height: 34px !important; }
+    [data-testid="stChatInput"] div:has(> textarea:placeholder-shown)::after{ font-size: 15px; }
+    button[data-testid="stChatInputSubmitButton"]{ width: 34px !important; height: 34px !important; border-radius: 50% !important; }
+    [data-testid="stChatInputMicButton"]{ width: 30px !important; height: 30px !important; }
+    /* the Stop pill sits a little closer to the slimmer box */
+    [data-testid="stBottom"] [data-testid="stLayoutWrapper"]:has(> div[class*="st-key-stopgen"]){ top: -40px; }
 }
 
 /* ---------- STOP / EDIT / PICTURES ---------- */
