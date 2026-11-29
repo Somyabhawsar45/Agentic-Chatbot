@@ -84,12 +84,42 @@ div[data-testid="stForm"] [data-testid="stFormSubmitButton"] button{
     .auth-title{ font-size: 26px; }
     .auth-chips{ margin-top: 10px; }
 }
-/* phones */
+/* phones: the whole page fits on one screen, centred when there is room. The bottom 48px stay free
+   because Streamlit Cloud's badge covers that corner. */
 @media (max-width: 640px){
-    .block-container{ padding-top: 3vh !important; padding-left: 18px !important; padding-right: 18px !important; }
-    .auth-hero .netra-eye{ --eye: 52px !important; }
-    .auth-title{ font-size: 26px; }
-    .auth-tag{ font-size: 13.5px; }
+    /* the chat screen's top-bar fade (theme.py) isn't needed here, and it covered the logo */
+    header[data-testid="stHeader"]{ display: none !important; }
+    .block-container{
+        padding: clamp(10px, calc((100dvh - 600px) / 2), 80px) 16px 48px 16px !important;
+    }
+    .auth-hero{ margin-bottom: 12px; }
+    .auth-hero .netra-eye{ --eye: 44px !important; margin-bottom: 8px; }
+    .auth-title{ font-size: 24px; }
+    .auth-tag{ font-size: 13px; margin-top: 4px; }
+    .auth-chips{ margin-top: 8px; gap: 5px; flex-wrap: nowrap; }
+    .auth-chips span.chip{ font-size: 10.5px; padding: 2px 8px 2px 6px; white-space: nowrap; }
+    .auth-chips .material-symbols-outlined{ font-size: 13px; }
+    div[class*="st-key-guest_entry"] button, div[class*="st-key-google_entry"] button{ min-height: 40px; }
+    .auth-or{ margin: 4px 0 0 0; }
+    div[data-testid="stTabs"] [data-baseweb="tab-list"]{ gap: 14px; }
+    div[data-testid="stTabs"] [data-baseweb="tab"]{ height: 36px; }
+    div[data-testid="stTabs"] [data-baseweb="tab-panel"]{ padding-top: .4rem; }
+    div[data-testid="stForm"]{ padding: .75rem .9rem; border-radius: 14px; }
+    div[data-testid="stForm"] [data-testid="stVerticalBlock"]{ gap: .4rem; }
+    div[data-testid="stForm"] label p{ font-size: 13px !important; }
+    div[data-testid="stForm"] input{ min-height: 38px; font-size: 16px !important; }   /* 16px: no zoom on iPhone */
+    div[data-testid="stForm"] [data-testid="stFormSubmitButton"] button{ min-height: 40px; }
+}
+/* shorter phones: the feature tags go first */
+@media (max-width: 640px) and (max-height: 720px){
+    .auth-chips{ display: none; }
+    .auth-hero{ margin-bottom: 10px; }
+}
+/* very short screens (phones on their side): smaller logo */
+@media (max-width: 640px) and (max-height: 580px), (max-height: 480px){
+    .auth-hero .netra-eye{ --eye: 34px !important; }
+    .auth-title{ font-size: 21px; }
+    .auth-tag{ display: none; }
 }
 </style>
 """

@@ -25,6 +25,9 @@ LOGO_PATH = Path(__file__).resolve().parents[4] / "assets" / "logo.png"
 # tapping the chat beside it. Installed once per page (the flag survives Streamlit reruns).
 PHONE_SIDEBAR_JS = """<span class="pop-mark"></span><script>(function(){
 if (window.__netraSidebar) return; window.__netraSidebar = true;
+// inside Streamlit Cloud's frame its badge covers the bottom corner; theme.py keeps the message box above it
+try { if (window.self !== window.top) document.documentElement.classList.add('netra-embedded'); }
+catch (e) { document.documentElement.classList.add('netra-embedded'); }
 const PHONE = 640;
 function openSidebar(){ return document.querySelector('section[data-testid="stSidebar"][data-collapsed="false"]'); }
 function closeSidebar(){
