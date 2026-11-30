@@ -347,10 +347,17 @@ def add_message(conversation_id: int, role: str, content: str):
     )
 
 
-def get_conversations(user_id: int, usecase: str):
-    """Return list of conversations for a user+usecase: pinned first, then newest first."""
+def get_conversations(user_id: int, usecase: str = None):
+    """A user's conversations, pinned first, then newest first: all of them (the sidebar's one shared
+    history), or only one mode's when `usecase` is given. Each row says which mode it belongs to."""
+    if usecase is None:
+        return _run(
+            "SELECT id, title, created_at, pinned, usecase FROM conversations WHERE user_id = ? "
+            "ORDER BY pinned DESC, id DESC",
+            (user_id,), fetch="all",
+        )
     return _run(
-        "SELECT id, title, created_at, pinned FROM conversations WHERE user_id = ? AND usecase = ? "
+        "SELECT id, title, created_at, pinned, usecase FROM conversations WHERE user_id = ? AND usecase = ? "
         "ORDER BY pinned DESC, id DESC",
         (user_id, usecase),
         fetch="all",

@@ -1120,6 +1120,26 @@ section[data-testid="stSidebar"] .hist-group{ margin-top: 8px; }
     div[class*="st-key-starter_"] button{ min-height: 0 !important; padding: 8px 34px 8px 10px !important; }
 }
 
+/* ---------- SHARED HISTORY, ACCOUNT MENU, LEFTOVER NOTES ---------- */
+/* every mode's chats are in one list; each row's small icon says which mode it belongs to */
+div[class*="st-key-histitem_"] button [data-testid="stIconMaterial"]{ color: var(--text-4) !important; font-size: 15px !important; }
+div[class*="st-key-histitem_"] button:hover [data-testid="stIconMaterial"]{ color: var(--text-2) !important; }
+div[class*="st-key-histitem_on_"] button [data-testid="stIconMaterial"]{ color: var(--accent-2) !important; }
+div[class*="st-key-histitem_"] button > div > span{ gap: 8px !important; }
+
+/* Sign up / Sign out: two small, even buttons */
+[data-testid="stPopoverBody"] div[class*="st-key-acct_btns"]{ gap: 6px !important; }
+[data-testid="stPopoverBody"] div[class*="st-key-acct_btns"] button{
+    min-height: 28px !important; height: 28px; padding: 0 8px !important; border-radius: 8px !important;
+}
+[data-testid="stPopoverBody"] div[class*="st-key-acct_btns"] button p{ font-size: 12px !important; }
+[data-testid="stPopoverBody"] div[class*="st-key-acct_btns"] button [data-testid="stIconMaterial"]{ font-size: 15px !important; }
+[data-testid="stPopoverBody"] div[class*="st-key-acct_btns"] button > div > span{ gap: 5px !important; }
+
+/* a note from the previous step ("Attach a PDF first…") disappears while the next step runs
+   (e.g. while a newly attached PDF is being read) instead of lingering greyed out */
+.stMain [data-stale="true"]:has([data-testid="stAlert"]){ display: none; }
+
 /* ---------- PHONES: a one-line message box ---------- */
 /* Streamlit puts the text on one row and +, mic and send on a second row, which made the box about
    115px tall on a phone. Here everything sits on one line ([+] text [mic][send]) and grows only when
