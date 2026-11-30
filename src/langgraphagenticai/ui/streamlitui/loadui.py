@@ -395,9 +395,9 @@ class LoadStreamlitUI:
                     )
                     with st.container(key="acct_btns", horizontal=True, gap="small"):
                         if user.get("guest"):
-                            st.button("Sign up", key="guest_signup", width="stretch",
+                            st.button("Sign up", key="guest_signup", width="content",
                                       icon=":material/person_add:", on_click=_sign_out, args=("Sign Up",))
-                        st.button("Sign out", icon=":material/logout:", key="signout_btn", width="stretch",
+                        st.button("Sign out", icon=":material/logout:", key="signout_btn", width="content",
                                   on_click=_sign_out)
             with st.container(key="acctgear", width="content"):
                 with st.popover("", icon=":material/settings:", help="Settings"):
