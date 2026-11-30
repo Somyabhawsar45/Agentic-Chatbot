@@ -386,11 +386,11 @@ class LoadStreamlitUI:
         with st.container(key="acctcard", horizontal=True, vertical_alignment="center", gap="small"):
             with st.container(key="acctmenu", width="content"):
                 with st.popover(truncate(display_name, 20), help="Account"):
-                    sub = status + (" · chats kept 2 days" if user.get("guest") else "")
+                    sub = html.escape(status) + ("<br>Chats kept for 2 days" if user.get("guest") else "")
                     st.markdown(html_block(
                         f"""<div class="user-chip acct-head"><div class="user-avatar">{html.escape(initials)}</div>
                         <div><div class="user-name">{html.escape(display_name)}</div>
-                        <div class="user-handle">{html.escape(sub)}</div></div></div>"""),
+                        <div class="user-handle">{sub}</div></div></div>"""),
                         unsafe_allow_html=True,
                     )
                     with st.container(key="acct_btns", horizontal=True, gap="small"):
