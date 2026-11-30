@@ -1060,8 +1060,11 @@ section[data-testid="stSidebar"] .hist-group{ margin-top: 8px; }
 /* Phones: the welcome screen fits above the message box with no scrolling */
 @media (max-width: 640px){
     .block-container{ padding-top: 3.1rem !important; padding-bottom: 8px !important; }
-    /* the welcome sits in the middle of the space between the model chip and the message box */
-    .hero{ padding: clamp(0px, calc((100dvh - 540px) / 2), 140px) 0 8px 0 !important; }
+    /* the welcome sits in the middle of the space between the model chip and the message box, a touch
+       above the exact middle (looks centred to the eye). On Streamlit Cloud the box sits ~38px higher
+       (it clears the corner badge), so the welcome moves up by half of that there. */
+    .hero{ padding: clamp(0px, calc((100dvh - 560px) / 2), 130px) 0 8px 0 !important; }
+    .netra-embedded .hero{ padding-top: clamp(0px, calc((100dvh - 600px) / 2), 110px) !important; }
     .hero-badge{ width: 46px; height: 46px; border-radius: 14px; margin-bottom: 10px; }
     .hero-badge .netra-eye{ --eye: 46px !important; }
     .hero-title{ font-size: 21px; line-height: 1.25; margin-bottom: 6px; padding: 0 6px; }
