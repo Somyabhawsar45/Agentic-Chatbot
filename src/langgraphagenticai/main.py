@@ -157,7 +157,11 @@ def _run_chat(user_input: dict):
             if pdfs:
                 from src.langgraphagenticai.ui.streamlitui.pdf_upload import index_uploaded_pdf
                 indexed = index_uploaded_pdf(pdfs[0], usecase_now)
+                # a question asked before any PDF was attached is answered now
+                waiting = st.session_state.pop("pdf_waiting_question", None) if indexed else None
                 if indexed and not pictures and not typed and not getattr(value, "audio", None):
+                    if waiting:
+                        st.session_state.pending_prompt = waiting
                     st.rerun()  # file only: refresh so the top bar shows the 📎 chip
             if pictures:
                 try:

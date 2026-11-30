@@ -101,11 +101,19 @@ def reset_conversation_state():
     st.session_state.chat_history = []
     st.session_state.current_conversation_id = None
     st.session_state.pdf_indexed_for = None
+    st.session_state.pop("pdf_waiting_question", None)
 
 
-def _open_conversation(convo_id: int):
-    """History row clicked (runs before the rerun, so the right chat renders straight away)."""
+def _open_conversation(convo_id: int, usecase: str = None):
+    """
+    History row clicked (runs before the rerun, so the right chat renders straight away). The history
+    is shared by all modes, so a chat from another mode switches to that mode first. Setting the
+    active mode too keeps the mode switch from starting a fresh chat.
+    """
     reset_conversation_state()
+    if usecase and usecase in NAV_ORDER:
+        st.session_state.selected_usecase_value = usecase
+        st.session_state.active_usecase = usecase
     st.session_state.current_conversation_id = convo_id
     st.session_state.chat_history = db_utils.get_messages(convo_id)
 
@@ -296,7 +304,7 @@ class LoadStreamlitUI:
         second pass only redraws if the list actually changed, and uses its own widget keys.
         """
         user_id = st.session_state.authenticated_user["id"]
-        conversations = db_utils.get_conversations(user_id, self.user_controls["selected_usecase"])
+        conversations = db_utils.get_conversations(user_id)      # one history for every mode
         signature = (tuple((c["id"], c["title"], c.get("pinned")) for c in conversations),
                      st.session_state.current_conversation_id)
         if final and signature == self._history_signature:
@@ -331,17 +339,21 @@ class LoadStreamlitUI:
                     self._render_history_item(convo, stage)
 
     def _render_history_item(self, convo: dict, stage: str):
-        """One row per chat; its ⋯ menu (shown on hover) pins, renames or deletes it."""
+        """
+        One row per chat, with its mode's icon (the history is shared by all modes); its ⋯ menu
+        (shown on hover) pins, renames or deletes it.
+        """
         convo_id = convo["id"]
         pinned = bool(convo.get("pinned"))
         state = "on" if st.session_state.current_conversation_id == convo_id else "off"
-        usecase = self.user_controls["selected_usecase"]
+        usecase = convo.get("usecase") or self.user_controls["selected_usecase"]
+        icon = "keep" if pinned else (mode(usecase)["icon"] if usecase in NAV_ORDER else "chat")
         with st.container(key=f"histitem_{state}_{stage}_{convo_id}", horizontal=True,
                           vertical_alignment="center", gap="small"):
             # long enough for a widened sidebar; CSS ends it with "…" where it doesn't fit
             st.button(truncate(convo["title"], 70), key=f"convo_{stage}_{convo_id}", width="stretch",
-                      help=convo["title"], on_click=_open_conversation, args=(convo_id,),
-                      icon=":material/keep:" if pinned else None)
+                      help=f"{mode(usecase)['label'] if usecase in NAV_ORDER else usecase} · {convo['title']}",
+                      on_click=_open_conversation, args=(convo_id, usecase), icon=f":material/{icon}:")
             with st.popover("", icon=":material/more_horiz:", help="Chat options"):
                 # a compact menu: Pin, Rename (type and press Enter), Delete
                 st.markdown('<span class="pop-mark pop-hist"></span>', unsafe_allow_html=True)

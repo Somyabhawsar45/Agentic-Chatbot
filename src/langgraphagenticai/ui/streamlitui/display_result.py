@@ -596,6 +596,9 @@ class DisplayResultStreamlit:
                     if st.button("Try it with a sample PDF", icon=":material/picture_as_pdf:", key="sample_pdf_btn",
                                  width="stretch", help="Loads a short annual report so you can see page-cited answers"):
                         if sample_doc.load_sample(self.usecase):
+                            waiting = st.session_state.pop("pdf_waiting_question", None)
+                            if waiting:
+                                st.session_state.pending_prompt = waiting   # answered about the sample
                             st.rerun()
 
         # phones only (CSS): the other modes as small chips, since the sidebar starts closed there
@@ -840,7 +843,13 @@ class DisplayResultStreamlit:
             return
         from src.langgraphagenticai.rag import pdf_rag_utils
         if not pdf_rag_utils.has_index(st.session_state.current_conversation_id):
-            st.info("📎 Attach a PDF with the clip in the message box first, then ask your question.")
+            # no PDF yet: keep the question, and answer it as soon as a PDF is attached (main.py)
+            st.session_state.pdf_waiting_question = self.user_message
+            st.info(f"📎 Attach a PDF with the **+** in the message box, and Netra will answer: "
+                    f"*{self.user_message.strip()[:160]}*")
+            if not st.session_state.chat_history:
+                self.user_message = None
+                self._render_welcome()
             return
         if not self._start_turn():
             return

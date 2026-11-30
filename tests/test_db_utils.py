@@ -33,3 +33,12 @@ def test_make_title():
     assert db_utils.make_title("one two three") == "one two three"
     assert db_utils.make_title("a b c d e f g h") == "a b c d e f…"
     assert db_utils.make_title("   ") == "New Conversation"
+
+
+def test_history_lists_every_mode_when_no_mode_is_given():
+    uid = db_utils.create_user("shared", "S", "s@example.com", "hash")
+    agent = db_utils.create_conversation(uid, "Netra Agent", "agent chat")
+    pdf = db_utils.create_conversation(uid, "Chat with PDF", "pdf chat")
+    rows = db_utils.get_conversations(uid)
+    assert [(c["id"], c["usecase"]) for c in rows] == [(pdf, "Chat with PDF"), (agent, "Netra Agent")]
+    assert [c["id"] for c in db_utils.get_conversations(uid, "Netra Agent")] == [agent]
