@@ -630,7 +630,7 @@ div[data-testid="stElementContainer"]:has(.pop-mark){ display: none; }
 
 /* compact account + settings menus (they otherwise grow up to 700px wide with their text) */
 [data-testid="stPopoverBody"]:has(.user-chip), [data-testid="stPopoverBody"]:has(.pop-settings){
-    min-width: 0 !important; width: 290px !important; max-width: calc(100vw - 24px) !important;
+    min-width: 0 !important; width: 250px !important; max-width: calc(100vw - 24px) !important;
     padding: 14px 16px !important;
 }
 [data-testid="stPopoverBody"]:has(.pop-settings){ width: 300px !important; }
@@ -933,7 +933,7 @@ div[class*="st-key-msgactions_"] [data-testid="stPopoverButton"] > div > div[ari
 .acct-head{ background: linear-gradient(135deg, #16264a, #121a2e); padding: 14px 16px !important;
     border-bottom: 1px solid #22304d; }
 .acct-head .user-name{ font-size: 14px; }
-.acct-head .user-handle{ color: #9dc0ff; font-size: 11.5px; }
+.acct-head .user-handle{ color: #9dc0ff; font-size: 11.5px; line-height: 1.45; }
 .acct-mem{ font-size: 12px; color: var(--text-4); padding: 2px 16px; }
 [data-testid="stPopoverBody"]:has(.acct-head) .menu-label,
 [data-testid="stPopoverBody"]:has(.acct-head) .mem-item{ padding-left: 16px; padding-right: 16px; }
@@ -1060,8 +1060,8 @@ section[data-testid="stSidebar"] .hist-group{ margin-top: 8px; }
 /* Phones: the welcome screen fits above the message box with no scrolling */
 @media (max-width: 640px){
     .block-container{ padding-top: 3.1rem !important; padding-bottom: 8px !important; }
-    /* taller phones: the welcome sits in the middle of the free space instead of hugging the top */
-    .hero{ padding: clamp(0px, calc((100dvh - 600px) / 2), 120px) 0 8px 0 !important; }
+    /* the welcome sits in the middle of the space between the model chip and the message box */
+    .hero{ padding: clamp(0px, calc((100dvh - 540px) / 2), 140px) 0 8px 0 !important; }
     .hero-badge{ width: 46px; height: 46px; border-radius: 14px; margin-bottom: 10px; }
     .hero-badge .netra-eye{ --eye: 46px !important; }
     .hero-title{ font-size: 21px; line-height: 1.25; margin-bottom: 6px; padding: 0 6px; }
@@ -1071,7 +1071,7 @@ section[data-testid="stSidebar"] .hist-group{ margin-top: 8px; }
     .stMain [data-testid="stLayoutWrapper"]:has(> div[class*="st-key-mode_chips"]){ margin: 2px -14px 10px -14px !important; }
     div[class*="st-key-mode_chips"]{
         flex-wrap: nowrap !important; justify-content: flex-start !important; overflow-x: auto; overflow-y: hidden;
-        padding: 0 14px; gap: 6px !important; scrollbar-width: none; scroll-snap-type: x proximity;
+        padding: 0 14px !important; scroll-padding-inline: 14px; gap: 6px !important; scrollbar-width: none; scroll-snap-type: x proximity;
         -webkit-mask: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent);
                 mask: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent);
     }
@@ -1095,8 +1095,19 @@ section[data-testid="stSidebar"] .hist-group{ margin-top: 8px; }
     header[data-testid="stHeader"]{
         background: linear-gradient(to bottom, var(--bg) 58%, rgba(10,10,10,0)) !important; height: 3.2rem !important;
     }
-    /* account menu opens above the account row without covering the whole chat list */
-    [data-testid="stPopoverBody"]:has(.acct-head){ width: min(290px, calc(100vw - 32px)) !important; }
+    /* account menu: no wider than the sidebar it opens from */
+    [data-testid="stPopoverBody"]:has(.acct-head){ width: min(228px, calc(72vw - 36px)) !important; }
+
+    /* a slimmer sidebar on phones (under three quarters of the screen), so the chat stays in view */
+    section[data-testid="stSidebar"][data-collapsed="false"]{
+        width: min(72vw, 272px) !important; min-width: 0 !important; max-width: min(72vw, 272px) !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]{ padding: 14px 10px 10px 10px !important; }
+    .sidebar-logo-text{ font-size: 18px; }
+    div[class*="st-key-newchat_wrap"] button{ min-height: 36px; }
+
+    /* the message box's inner panel had square-ish corners poking out of the rounded box */
+    [data-testid="stChatInput"] > div{ border-radius: inherit !important; }
 }
 /* shorter phones: drop the description first, then the extra example questions */
 @media (max-width: 640px) and (max-height: 760px){
