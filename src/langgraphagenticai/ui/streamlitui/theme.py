@@ -938,7 +938,7 @@ div[class*="st-key-msgactions_"] [data-testid="stPopoverButton"] > div > div[ari
 [data-testid="stPopoverBody"]:has(.acct-head) .menu-label,
 [data-testid="stPopoverBody"]:has(.acct-head) .mem-item{ padding-left: 16px; padding-right: 16px; }
 div[class*="st-key-acct_btns"]{ padding: 0 12px; }
-div[class*="st-key-acct_btns"] > div{ flex: 1 1 0 !important; min-width: 0; }   /* two equal buttons */
+div[class*="st-key-acct_btns"] > div{ flex: 0 0 auto !important; min-width: 0; }   /* each button as wide as its label */
 div[class*="st-key-acct_btns"] button{
     min-height: 34px !important; padding: 4px 10px !important; border-radius: 10px !important;
     background: transparent !important; border: 1px solid var(--border-strong) !important; box-shadow: none !important;
@@ -1128,9 +1128,10 @@ div[class*="st-key-histitem_on_"] button [data-testid="stIconMaterial"]{ color: 
 div[class*="st-key-histitem_"] button > div > span{ gap: 8px !important; }
 
 /* Sign up / Sign out: two small, even buttons */
-[data-testid="stPopoverBody"] div[class*="st-key-acct_btns"]{ gap: 6px !important; }
+/* margin: Streamlit's -16px under the header text pulled the buttons up into the blue header */
+[data-testid="stPopoverBody"] div[class*="st-key-acct_btns"]{ gap: 8px !important; padding: 0 16px !important; margin-top: 18px; }
 [data-testid="stPopoverBody"] div[class*="st-key-acct_btns"] button{
-    min-height: 28px !important; height: 28px; padding: 0 8px !important; border-radius: 8px !important;
+    min-height: 28px !important; height: 28px; padding: 0 12px !important; border-radius: 999px !important;
 }
 [data-testid="stPopoverBody"] div[class*="st-key-acct_btns"] button p{ font-size: 12px !important; }
 [data-testid="stPopoverBody"] div[class*="st-key-acct_btns"] button [data-testid="stIconMaterial"]{ font-size: 15px !important; }
