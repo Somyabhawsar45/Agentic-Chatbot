@@ -637,7 +637,7 @@ div[data-testid="stElementContainer"]:has(.pop-mark){ display: none; }
 [data-testid="stPopoverBody"]:has(.user-chip) [data-testid="stVerticalBlock"],
 [data-testid="stPopoverBody"]:has(.pop-settings) [data-testid="stVerticalBlock"]{ gap: .55rem; }
 [data-testid="stPopoverBody"]:has(.user-chip) .user-chip{ padding: 0 0 2px 0; }
-[data-testid="stPopoverBody"]:has(.user-chip) .user-avatar{ width: 34px; height: 34px; font-size: 12.5px; }
+[data-testid="stPopoverBody"]:has(.user-chip) .user-avatar{ width: 30px; height: 30px; font-size: 12px; }
 [data-testid="stPopoverBody"]:has(.user-chip) .menu-label{ margin: 6px 0 2px 0; font-size: 10px; }
 [data-testid="stPopoverBody"]:has(.user-chip) [data-testid="stCaptionContainer"],
 [data-testid="stPopoverBody"]:has(.pop-settings) [data-testid="stCaptionContainer"]{ font-size: 12px !important; }
@@ -928,12 +928,12 @@ div[class*="st-key-msgactions_"] [data-testid="stPopoverButton"] > div > div[ari
 .hero{ padding-top: max(1vh, calc(36vh - 260px)) !important; }
 
 /* A2: account menu = soft blue header card, then memory, then two even buttons */
-[data-testid="stPopoverBody"]:has(.acct-head){ padding: 0 0 12px 0 !important; overflow: hidden; }
+[data-testid="stPopoverBody"]:has(.acct-head){ padding: 0 0 9px 0 !important; overflow: hidden; }
 [data-testid="stPopoverBody"]:has(.acct-head) [data-testid="stVerticalBlock"]{ gap: .5rem; }
-.acct-head{ background: linear-gradient(135deg, #16264a, #121a2e); padding: 14px 16px !important;
+.acct-head{ background: linear-gradient(135deg, #16264a, #121a2e); padding: 9px 14px !important;
     border-bottom: 1px solid #22304d; }
-.acct-head .user-name{ font-size: 14px; }
-.acct-head .user-handle{ color: #9dc0ff; font-size: 11.5px; line-height: 1.45; }
+.acct-head .user-name{ font-size: 13.5px; line-height: 1.3; }
+.acct-head .user-handle{ color: #9dc0ff; font-size: 11px; line-height: 1.35; }
 .acct-mem{ font-size: 12px; color: var(--text-4); padding: 2px 16px; }
 [data-testid="stPopoverBody"]:has(.acct-head) .menu-label,
 [data-testid="stPopoverBody"]:has(.acct-head) .mem-item{ padding-left: 16px; padding-right: 16px; }
@@ -1140,9 +1140,9 @@ div[class*="st-key-histitem_"] button > div > span{ gap: 8px !important; }
 
 /* Sign up / Sign out: two small, even buttons */
 /* margin: Streamlit's -16px under the header text pulled the buttons up into the blue header */
-[data-testid="stPopoverBody"] div[class*="st-key-acct_btns"]{ gap: 8px !important; padding: 0 16px !important; margin-top: 18px; }
+[data-testid="stPopoverBody"] div[class*="st-key-acct_btns"]{ gap: 8px !important; padding: 0 16px !important; margin-top: 15px; }
 [data-testid="stPopoverBody"] div[class*="st-key-acct_btns"] button{
-    min-height: 28px !important; height: 28px; padding: 0 12px !important; border-radius: 999px !important;
+    min-height: 26px !important; height: 26px; padding: 0 12px !important; border-radius: 999px !important;
 }
 [data-testid="stPopoverBody"] div[class*="st-key-acct_btns"] button p{ font-size: 12px !important; }
 [data-testid="stPopoverBody"] div[class*="st-key-acct_btns"] button [data-testid="stIconMaterial"]{ font-size: 15px !important; }
