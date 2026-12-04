@@ -64,6 +64,53 @@ def test_typing_hints_css():
     assert c.typing_hints_css([]) == "" and c.typing_hints_css(["  "]) == ""
 
 
+def test_typing_hints_play_once_then_rest():
+    css = c.typing_hints_css(["One", "Two", "Three", "Four"], rest="Ask anything…")
+    assert "infinite" not in css and "step-end 1 forwards" in css     # types once, never loops
+    assert '100%{content:"Ask anything…"}' in css                       # ends on the still text
+    assert ":focus-within" in css                                       # clicking in stops it
+    assert '"Four' not in css                                           # only the first three hints
+
+
+class _Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+
+
+def test_typewriter_paces_a_burst_and_finishes():
+    clock, frames = _Clock(), []
+    tw = c.Typewriter(lambda text, done: frames.append((text, done)), chars_per_sec=100,
+                      max_catch_up=100, clock=clock, sleep=clock.sleep)
+    tw.feed("x" * 500)                       # the whole answer arrives at once (Groq is fast)
+    assert frames and len(frames[-1][0]) < 50 and not frames[-1][1]   # only a little is shown
+    tw.finish()
+    assert frames[-1] == ("x" * 500, True)
+    assert 4.5 <= clock.t <= 5.5             # 500 chars at 100/s
+
+
+def test_typewriter_catches_up_on_long_answers():
+    clock = _Clock()
+    tw = c.Typewriter(lambda *_: None, chars_per_sec=100, max_catch_up=2, clock=clock, sleep=clock.sleep)
+    tw.feed("y" * 10_000)
+    tw.finish()
+    assert clock.t <= 2.5                    # a long answer never takes much longer than max_catch_up
+
+
+def test_typewriter_reset_and_new_final_text():
+    clock, frames = _Clock(), []
+    tw = c.Typewriter(lambda text, done: frames.append((text, done)), clock=clock, sleep=clock.sleep)
+    tw.feed("text before a tool call")
+    tw.reset()
+    tw.finish("the real answer")
+    assert frames[-1] == ("the real answer", True)
+
+
 def test_every_mode_has_hints():
     for usecase in ("Netra Agent", "Basic Chatbot", "Chatbot With Web", "Chat with PDF", "AI News", "Deep Research"):
         assert hints(usecase), usecase

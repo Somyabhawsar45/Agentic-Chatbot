@@ -435,7 +435,8 @@ class LoadStreamlitUI:
         # only on the welcome screen does the empty message box type out example questions;
         # inside a chat it just says "Message Netra…" (suggestions there get in the way)
         if not in_chat:
-            st.markdown(typing_hints_css(hints(usecase)), unsafe_allow_html=True)
+            rest = "Enter a topic to research…" if usecase == "Deep Research" else "Ask anything…"
+            st.markdown(typing_hints_css(hints(usecase), rest=rest), unsafe_allow_html=True)
 
         with st.container(key="topbar", horizontal=True, vertical_alignment="center", gap="small"):
             # left: the mode, only inside a chat (the welcome screen already says it in big letters)

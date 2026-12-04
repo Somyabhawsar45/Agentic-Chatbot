@@ -226,13 +226,15 @@ def css_string(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
 
 
-def typing_hints_css(hints: list, type_ms: int = 55, hold_ms: int = 1700, gap_ms: int = 350) -> str:
+def typing_hints_css(hints: list, rest: str = "Ask anything…", type_ms: int = 55, hold_ms: int = 1700,
+                     gap_ms: int = 350, max_hints: int = 3) -> str:
     """
-    While the message box is empty, it types example questions one after another (then clears
-    and types the next). Built as CSS keyframes that switch the text letter by letter; people
-    who prefer reduced motion just see the first example.
+    While the message box is empty, it types a few example questions one after another, ONCE, then
+    stays on the still `rest` text (it used to loop forever, which got irritating). Clicking into
+    the box stops it at once. Built as CSS keyframes that switch the text letter by letter; people
+    who prefer reduced motion just see the still text.
     """
-    hints = [h.strip() for h in hints if h and h.strip()][:5]
+    hints = [h.strip() for h in hints if h and h.strip()][:max_hints]
     if not hints:
         return ""
     frames, t = [], 0
@@ -246,15 +248,76 @@ def typing_hints_css(hints: list, type_ms: int = 55, hold_ms: int = 1700, gap_ms
         t += gap_ms
     body = "".join(f"{100 * at / t:.3f}%{{content:{css_string(txt)}}}" for at, txt in frames)
     target = '[data-testid="stChatInput"] div:has(> textarea:placeholder-shown)'
+    still = f"animation:none !important;content:{css_string(rest)};"
     return (
         "<style>"
-        f"@keyframes netraHints{{{body}100%{{content:\"\"}}}}"
+        f"@keyframes netraHints{{{body}100%{{content:{css_string(rest)}}}}}"
         f'{target} textarea::placeholder{{color:transparent !important;}}'
-        f'{target}::after{{content:{css_string(hints[0])};animation:netraHints {t}ms step-end infinite;}}'
-        f"@media (prefers-reduced-motion: reduce){{{target}::after{{animation:none !important;"
-        f"content:{css_string(hints[0])};}}}}"
+        f'{target}::after{{content:{css_string(rest)};animation:netraHints {t}ms step-end 1 forwards;}}'
+        f'[data-testid="stChatInput"]:focus-within div:has(> textarea:placeholder-shown)::after{{{still}}}'
+        f"@media (prefers-reduced-motion: reduce){{{target}::after{{{still}}}}}"
         "</style>"
     )
+
+
+class Typewriter:
+    """
+    Shows a streamed answer at a steady reading pace instead of in one burst.
+
+    Groq sends ~3,800 characters a second, so without pacing a whole answer (a table, say) lands in
+    under a second and looks like it appeared all at once. Text that has arrived is revealed at
+    `chars_per_sec`; when a lot is waiting, the pace rises so what's left never takes longer than
+    `max_catch_up` seconds. `render(text, done)` draws the visible text.
+    """
+    def __init__(self, render, chars_per_sec: float = 320, max_catch_up: float = 2.5,
+                 frame: float = 0.035, clock=None, sleep=None):
+        import time as _time
+        self.render = render
+        self.rate = chars_per_sec
+        self.max_catch_up = max_catch_up
+        self.frame = frame
+        self.clock = clock or _time.perf_counter
+        self.sleep = sleep or _time.sleep
+        self.reset()
+
+    def reset(self):
+        self.text = ""
+        self.shown = 0
+        self.progress = 0.0      # fractional characters, so slow frames don't round the pace down
+        self.speed = self.rate   # only ever rises during an answer, so catching up really ends on time
+        self.last = None
+
+    def feed(self, text: str):
+        """The full text received so far (it only grows, except after reset())."""
+        self.text = text
+        self._tick()
+
+    def _tick(self):
+        now = self.clock()
+        if self.last is None:       # first text: show a little straight away
+            self.last = now - self.frame
+        elapsed = now - self.last
+        if elapsed < self.frame:
+            return
+        backlog = len(self.text) - self.shown
+        if backlog <= 0:
+            return
+        self.speed = max(self.speed, backlog / self.max_catch_up)
+        self.progress = min(float(len(self.text)), max(self.progress, self.shown) + elapsed * self.speed)
+        self.shown = max(self.shown + 1, int(self.progress))
+        self.last = now
+        self.render(self.text[:self.shown], False)
+
+    def finish(self, text: str = None):
+        """Type out whatever is still hidden, then draw the final text."""
+        if text is not None:
+            if not text.startswith(self.text[:self.shown]):
+                self.shown, self.progress = 0, 0.0    # a different final answer: type it from the start
+            self.text = text
+        while self.shown < len(self.text):
+            self.sleep(self.frame)
+            self._tick()
+        self.render(self.text, True)
 
 
 # Once a chat has started (even while its first answer is still being written), the message box

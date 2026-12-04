@@ -15,7 +15,7 @@ from src.langgraphagenticai.ui.streamlitui import sample_doc
 from src.langgraphagenticai.ui.streamlitui.components import (  # noqa: F401  (re-exported)
     ResearchProgress, citation_chips_html, clean_markdown, clean_snippet, dedupe_citations, describe_step,
     friendly_error, get_domain, report_header_html, safe_url, share_title, share_url, source_pills_html,
-    timeline_html, typed_html, unique_sources, copy_button_html, HINTS_OFF_CSS,
+    timeline_html, typed_html, unique_sources, copy_button_html, HINTS_OFF_CSS, Typewriter,
 )
 
 REPORT_MODES = ("Deep Research", "AI News")   # answers that get a "Download report" button
@@ -183,6 +183,7 @@ def stream_graph_answer(
 
     answer = ""
     fallback_answer = ""  # complete AIMessage from node output, if tokens didn't stream
+    typer = Typewriter(lambda text, done: placeholder.markdown(clean_markdown(text) + ("" if done else " ▌")))
     started = last_step = time.perf_counter()
     step_count = 0
     tools_used = []
@@ -197,10 +198,13 @@ def stream_graph_answer(
                     and isinstance(chunk.content, str)
                     and chunk.content
                     and meta.get("langgraph_node") in answer_nodes
+                    # helper calls inside an answer node (e.g. Ask Your Docs rewriting a follow-up
+                    # into a search query) are tagged "nostream": their text is not the answer
+                    and "nostream" not in (meta.get("tags") or [])
                 ):
                     answer += chunk.content
                     _keep_partial(answer)
-                    placeholder.markdown(clean_markdown(answer) + " ▌")
+                    typer.feed(answer)
                 continue
 
             for node, node_output in data.items():
@@ -234,6 +238,7 @@ def stream_graph_answer(
                         # any text before the tool call wasn't the final answer
                         answer, fallback_answer = "", ""
                         _keep_partial("")
+                        typer.reset()
                         render_thinking(placeholder)
                     elif isinstance(m, AIMessage) and isinstance(m.content, str) and m.content:
                         fallback_answer = m.content
@@ -247,6 +252,9 @@ def stream_graph_answer(
         st.error(friendly_error(e))
         return ""
 
+    answer = answer or fallback_answer
+    if answer and not paused:
+        typer.finish(answer)      # type out the rest at reading pace (Stop still works meanwhile)
     busy.empty()
     stop.empty()
     _drop_partial()
@@ -259,7 +267,6 @@ def stream_graph_answer(
             trace.update(label=f"Agent trace · {step_count} steps · {elapsed:.1f}s{used}",
                          state="complete", expanded=False)
 
-    answer = answer or fallback_answer
     if not answer:
         slot.empty()
         return ""
@@ -281,6 +288,7 @@ def stream_llm_answer(llm, messages: list, card_key: str) -> str:
         render_thinking(placeholder)
     stop = _show_stop_button()
     raw = ""
+    typer = Typewriter(lambda text, done: placeholder.markdown(clean_markdown(text) + ("" if done else " ▌")))
     try:
         for chunk in llm.stream(messages):
             text = chunk.content if isinstance(chunk.content, str) else ""
@@ -290,7 +298,7 @@ def stream_llm_answer(llm, messages: list, card_key: str) -> str:
             shown = vision.strip_thinking(raw)
             _keep_partial(shown)
             if shown.strip():
-                placeholder.markdown(clean_markdown(shown) + " ▌")
+                typer.feed(shown)
     except Exception as e:
         slot.empty()
         busy.empty()
@@ -298,10 +306,12 @@ def stream_llm_answer(llm, messages: list, card_key: str) -> str:
         _drop_partial()
         st.error(friendly_error(e))
         return ""
+    answer = vision.strip_thinking(raw).strip()
+    if answer:
+        typer.finish(answer)
     busy.empty()
     stop.empty()
     _drop_partial()
-    answer = vision.strip_thinking(raw).strip()
     if not answer:
         slot.empty()
         return ""
