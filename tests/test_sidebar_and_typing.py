@@ -125,3 +125,28 @@ def test_sample_report_pages_and_questions():
     assert sample_doc.sample_available() and len(pages) == 7
     assert pages[0].startswith("MERIDIAN PAYMENTS LTD") and "4,820" in pages[1]   # page 2 = financial highlights
     assert len(sample_doc.SAMPLE_QUESTIONS) == 4 and all(q.endswith("?") for _, q in sample_doc.SAMPLE_QUESTIONS)
+
+
+def test_tool_call_status_says_what_the_agent_is_doing():
+    web = c.tool_call_status([{"name": "tavily_search", "args": {"query": "  latest   AI news "}}])
+    assert web == "Searching the web for “latest AI news”…"
+    long = c.tool_call_status([{"name": "tavily_search", "args": {"query": "x" * 200}}])
+    assert len(long) < 80 and long.endswith("…”…")
+    assert c.tool_call_status([{"name": "tavily_search", "args": {}}]) == "Searching the web…"
+    assert c.tool_call_status([{"name": "search_pdf", "args": {"query": "q"}}]) == "Reading your document…"
+    assert c.tool_call_status([{"name": "save_memory", "args": {}}]) == "Saving that to memory…"
+    assert c.tool_call_status([{"name": "other"}]) == "Working…" and c.tool_call_status([]) == "Working…"
+
+
+def test_tool_result_status():
+    assert c.tool_result_status("tavily_search", 5) == "Reading 5 sources…"
+    assert c.tool_result_status("tavily_search", 1) == "Reading 1 source…"
+    assert c.tool_result_status("tavily_search", 0) == "Writing the answer…"
+    assert c.tool_result_status("save_memory") == "Writing the answer…"
+
+
+def test_thinking_label_is_escaped():
+    from src.langgraphagenticai.ui.streamlitui.display_result import thinking_html
+    out = thinking_html('Searching the web for “<b>x</b>”…')
+    assert "<b>" not in out and "&lt;b&gt;" in out
+    assert "Thinking…" in thinking_html()

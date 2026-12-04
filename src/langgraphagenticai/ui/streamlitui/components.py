@@ -260,6 +260,30 @@ def typing_hints_css(hints: list, rest: str = "Ask anything…", type_ms: int = 
     )
 
 
+def tool_call_status(tool_calls: list) -> str:
+    """What the 'thinking' line says while the agent runs a tool, e.g. Searching the web for "x"…"""
+    for call in tool_calls or []:
+        name = (call.get("name") or "") if isinstance(call, dict) else ""
+        args = call.get("args") or {} if isinstance(call, dict) else {}
+        if name.startswith("tavily"):
+            query = " ".join(str(args.get("query") or "").split())
+            if len(query) > 48:
+                query = query[:47].rstrip() + "…"
+            return f"Searching the web for “{query}”…" if query else "Searching the web…"
+        if name == "search_pdf":
+            return "Reading your document…"
+        if name == "save_memory":
+            return "Saving that to memory…"
+    return "Working…"
+
+
+def tool_result_status(tool_name: str, results: int = 0) -> str:
+    """The line shown once a tool has finished and the answer is being written."""
+    if (tool_name or "").startswith("tavily") and results:
+        return f"Reading {results} source{'s' if results != 1 else ''}…"
+    return "Writing the answer…"
+
+
 class Typewriter:
     """
     Shows a streamed answer at a steady reading pace instead of in one burst.

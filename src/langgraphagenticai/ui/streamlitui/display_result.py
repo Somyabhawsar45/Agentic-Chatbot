@@ -16,6 +16,7 @@ from src.langgraphagenticai.ui.streamlitui.components import (  # noqa: F401  (r
     ResearchProgress, citation_chips_html, clean_markdown, clean_snippet, dedupe_citations, describe_step,
     friendly_error, get_domain, report_header_html, safe_url, share_title, share_url, source_pills_html,
     timeline_html, typed_html, unique_sources, copy_button_html, HINTS_OFF_CSS, Typewriter,
+    tool_call_status, tool_result_status,
 )
 
 REPORT_MODES = ("Deep Research", "AI News")   # answers that get a "Download report" button
@@ -35,15 +36,15 @@ AI_HEAD = '<div class="ai-head">' + eye_html(26, "still", px=64) + '</div>'
 BUSY_HTML = '<span class="netra-busy"></span>'   # while on the page, the chat box glows (theme.py)
 
 
-def thinking_html() -> str:
-    """The Netra eye in a spinning 'scanning' ring, with a shimmering label."""
+def thinking_html(label: str = "Thinking…") -> str:
+    """The Netra eye in a spinning 'scanning' ring, with a shimmering label (what Netra is doing now)."""
     return ('<div class="thinking"><div class="thinking-row">'
             f'<span class="eye-ring">{eye_html(24, px=96)}</span>'
-            '<span class="thinking-label">Thinking…</span></div></div>')
+            f'<span class="thinking-label">{html.escape(label)}</span></div></div>')
 
 
-def render_thinking(placeholder):
-    placeholder.markdown(thinking_html(), unsafe_allow_html=True)
+def render_thinking(placeholder, label: str = "Thinking…"):
+    placeholder.markdown(thinking_html(label), unsafe_allow_html=True)
 
 
 def render_user_message(content: str, image_name: str = None, thumb: str = None):
@@ -152,10 +153,12 @@ def stream_graph_answer(
     show_sources: bool = False,
     show_trace: bool = False,
     card_key: str = "ai_msg_live",
+    status: str = "Thinking…",
 ) -> str:
     """
     Runs the graph and types the assistant's answer out token by token, inside
-    a Netra message card.
+    a Netra message card. Until the first words arrive, a short line says what Netra is doing:
+    `status` at first, then e.g. 'Searching the web for "x"…' and 'Reading 5 sources…'.
 
     - "messages" stream mode gives LLM tokens as they are generated; only tokens
       from `answer_nodes` are shown.
@@ -175,7 +178,7 @@ def stream_graph_answer(
     with slot.container(key=card_key):
         st.markdown(AI_HEAD, unsafe_allow_html=True)
         placeholder = st.empty()
-        render_thinking(placeholder)
+        render_thinking(placeholder, status)
     # the trace sits UNDER the answer (a small "✓ 3 steps · 2.5s" line next to the actions)
     trace = st.status("Thinking…", expanded=False) if show_trace else None
     trace_box = trace.empty() if trace is not None else None
@@ -231,7 +234,9 @@ def stream_graph_answer(
                 for m in msgs:
                     if isinstance(m, ToolMessage):
                         tools_used.append(m.name or node)
+                        found = 0
                         if (m.name or "").startswith("tavily"):
+                            found = len(parse_tavily_results(m))
                             web_results.extend(parse_tavily_results(m))
                         elif m.name == "search_pdf" and isinstance(m.artifact, list):
                             pdf_citations.extend(m.artifact)
@@ -239,7 +244,13 @@ def stream_graph_answer(
                         answer, fallback_answer = "", ""
                         _keep_partial("")
                         typer.reset()
-                        render_thinking(placeholder)
+                        render_thinking(placeholder, tool_result_status(m.name, found))
+                    elif isinstance(m, AIMessage) and getattr(m, "tool_calls", None):
+                        # the agent decided to use a tool: say which, before it runs
+                        answer, fallback_answer = "", ""
+                        _keep_partial("")
+                        typer.reset()
+                        render_thinking(placeholder, tool_call_status(m.tool_calls))
                     elif isinstance(m, AIMessage) and isinstance(m.content, str) and m.content:
                         fallback_answer = m.content
     except Exception as e:
@@ -285,7 +296,7 @@ def stream_llm_answer(llm, messages: list, card_key: str) -> str:
     with slot.container(key=card_key):
         st.markdown(AI_HEAD, unsafe_allow_html=True)
         placeholder = st.empty()
-        render_thinking(placeholder)
+        render_thinking(placeholder, "Looking at your picture…")
     stop = _show_stop_button()
     raw = ""
     typer = Typewriter(lambda text, done: placeholder.markdown(clean_markdown(text) + ("" if done else " ▌")))
@@ -750,7 +761,7 @@ class DisplayResultStreamlit:
             return ""
         return "\n\nWhat you know about the user:\n" + "\n".join(f"- {m['content']}" for m in memories)
 
-    def _run_agent(self, show_sources: bool, show_trace: bool):
+    def _run_agent(self, show_sources: bool, show_trace: bool, status: str = "Thinking…"):
         """Chat and Web Search: the tool-using agent, with this chat's memory kept by the checkpointer."""
         if not self._start_turn():
             return
@@ -767,7 +778,7 @@ class DisplayResultStreamlit:
 
         answer = stream_graph_answer(
             self.graph, {"messages": new_messages}, answer_nodes={"agent"}, config=config,
-            show_sources=show_sources, show_trace=show_trace, card_key=self._next_card_key(),
+            show_sources=show_sources, show_trace=show_trace, card_key=self._next_card_key(), status=status,
         )
         self._persist_answer(answer)
 
@@ -805,7 +816,8 @@ class DisplayResultStreamlit:
         self._run_agent(show_sources=False, show_trace=False)
 
     def _run_web_search(self):
-        self._run_agent(show_sources=True, show_trace=True)
+        # the agent first decides whether (and what) to search; tool_call_status takes over from here
+        self._run_agent(show_sources=True, show_trace=True, status="Planning the search…")
 
     def _run_ai_news(self):
         if self._busy() or self._run_again(lambda text: self._start_job({"messages": [HumanMessage(content=text)]})):
@@ -832,6 +844,7 @@ class DisplayResultStreamlit:
         answer = stream_graph_answer(
             self.graph, {"messages": self._history_as_messages()}, answer_nodes={"pdf_rag"},
             config=self._run_config(), show_sources=True, card_key=self._next_card_key(),
+            status="Reading your document…",
         )
         self._persist_answer(answer)
 
