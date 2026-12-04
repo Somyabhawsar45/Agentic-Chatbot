@@ -1,3 +1,5 @@
+import os
+
 import streamlit as st
 
 from src.langgraphagenticai.ui.streamlitui.loadui import LoadStreamlitUI
@@ -10,8 +12,11 @@ from src.langgraphagenticai.settings import (daily_message_limit, global_daily_l
 
 WEB_USECASES = ("Chatbot With Web", "AI News", "Deep Research")   # need a Tavily key
 OPTIONAL_WEB_USECASES = ("Netra Agent",)                          # web search if a key exists
-PDF_USECASES = ("Netra Agent", "Chat with PDF")                   # 📎 attach in the chat box
-IMAGE_USECASES = ("Netra Agent", "Basic Chatbot", "Chatbot With Web")   # 📎 screenshots, charts, photos
+PDF_MODE = "Chat with PDF"                                        # "Ask Your Docs"
+# + in the chat box takes a PDF here. In Chat and Web Search a PDF opens a new Ask Your Docs chat.
+PDF_USECASES = ("Basic Chatbot", "Chatbot With Web", PDF_MODE)
+IMAGE_USECASES = ("Netra Agent", "Basic Chatbot", "Chatbot With Web")   # + screenshots, charts, photos
+RESEARCH_WRITER_MODEL = os.getenv("RESEARCH_WRITER_MODEL", "openai/gpt-oss-120b")
 
 
 # Capped: the key includes the conversation for Chat with PDF and each visitor's own API key, so an
@@ -24,7 +29,12 @@ def get_cached_graph(usecase: str, groq_model: str, groq_api_key: str, tavily_ap
         "GROQ_API_KEY": groq_api_key,
     })
     model = llm_config.get_llm_model()
-    graph_builder = GraphBuilder(model, tavily_api_key=tavily_api_key or None)
+    writer = None
+    if usecase == "Deep Research" and RESEARCH_WRITER_MODEL and RESEARCH_WRITER_MODEL != groq_model:
+        # the report is written and reviewed by the bigger model (falls back to the chosen one on limits)
+        from src.langgraphagenticai.LLMS.groqllm import build_llm
+        writer = build_llm(groq_api_key, RESEARCH_WRITER_MODEL)
+    graph_builder = GraphBuilder(model, tavily_api_key=tavily_api_key or None, writer_model=writer)
     if usecase == "Chat with PDF":
         return graph_builder.setup_graph(usecase, conversation_id=conversation_id)
     return graph_builder.setup_graph(usecase)
@@ -148,15 +158,32 @@ def _run_chat(user_input: dict):
                 what = "a PDF or image"
             else:
                 what = "a PDF"
-            value = st.chat_input(f"Ask anything, attach {what}, or use the mic…", accept_file=True,
+            prompt = ("Message Netra…" if st.session_state.get("chat_history")
+                      else f"Ask anything, attach {what} with +, or use the mic…")
+            value = st.chat_input(prompt, accept_file=True,
                                   file_type=file_types, accept_audio=True)
             files = list(getattr(value, "files", None) or []) if value is not None else []
             typed = (getattr(value, "text", None) or "").strip() if value is not None else ""
             pictures = [f for f in files if vision.is_image(f.name)]
             pdfs = [f for f in files if not vision.is_image(f.name)]
+            switched = bool(pdfs) and usecase_now != PDF_MODE
+            if switched:
+                # a PDF in Chat or Web Search: answer it in a new Ask Your Docs chat
+                from src.langgraphagenticai.ui.streamlitui.loadui import reset_conversation_state
+                reset_conversation_state()
+                st.session_state.selected_usecase_value = PDF_MODE
+                st.session_state.active_usecase = PDF_MODE
+                usecase_now = PDF_MODE
+                user_input["selected_usecase"] = PDF_MODE
+                if typed:
+                    st.session_state.pending_prompt = typed
+                typed, pictures = "", []
+                value = None
             if pdfs:
                 from src.langgraphagenticai.ui.streamlitui.pdf_upload import index_uploaded_pdf
                 indexed = index_uploaded_pdf(pdfs[0], usecase_now)
+                if indexed and switched:
+                    st.session_state.pending_toast = (st.session_state.get("pending_toast") or "") + " · opened in Ask Your Docs"
                 # a question asked before any PDF was attached is answered now
                 waiting = st.session_state.pop("pdf_waiting_question", None) if indexed else None
                 if indexed and not pictures and not typed and not getattr(value, "audio", None):
@@ -170,7 +197,8 @@ def _run_chat(user_input: dict):
                 except vision.VisionError as e:
                     st.warning(str(e))
         else:
-            placeholder = ("Enter a topic to research, or use the mic…" if usecase_now == "Deep Research"
+            placeholder = ("Message Netra…" if st.session_state.get("chat_history")
+                           else "Enter a topic to research, or use the mic…" if usecase_now == "Deep Research"
                            else "Ask anything, or use the mic…")
             value = st.chat_input(placeholder, accept_audio=True)
         user_message = _message_from_input(value, user_input)

@@ -47,8 +47,9 @@ def parse_questions(text: str, limit: int = MAX_QUESTIONS) -> list:
 
 
 class ResearchTeam:
-    def __init__(self, llm, tavily_api_key=None):
-        self.llm = llm
+    def __init__(self, llm, tavily_api_key=None, writer_llm=None):
+        self.llm = llm                       # planner and researchers (fast)
+        self.writer_llm = writer_llm or llm  # writer and critic (quality matters most here)
         # the app's Tavily keys in turn (TAVILY_API_KEY + TAVILY_API_KEYS), or the visitor's own key
         self.tavily = RotatingTavilyClient(tavily_api_key, client_factory=TavilyClient)
 
@@ -124,7 +125,7 @@ class ResearchTeam:
             )))
         # gpt-oss "thinks" before writing and that reasoning uses the same token budget as the report,
         # so the default budget cut long reports off mid-table. Give the writer plenty of room.
-        response = invoke_plain(self.llm, messages, max_tokens=WRITER_MAX_TOKENS)
+        response = invoke_plain(self.writer_llm, messages, max_tokens=WRITER_MAX_TOKENS)
         draft = _text(response)
         if (getattr(response, "response_metadata", None) or {}).get("finish_reason") == "length":
             draft = draft.rstrip() + "\n\n*(This report was shortened to fit the length limit.)*"
@@ -132,7 +133,7 @@ class ResearchTeam:
 
     # ---------------- CRITIC ----------------
     def critic(self, state: ResearchState) -> dict:
-        response = invoke_plain(self.llm, [
+        response = invoke_plain(self.writer_llm, [
             SystemMessage(content=(
                 "You are a strict reviewer. Check the report against the topic: is it accurate to the "
                 "notes, complete, well cited and clear? If it is good, reply with exactly APPROVED. "

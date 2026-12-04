@@ -13,33 +13,41 @@
   <img src="https://img.shields.io/badge/Tracing-LangSmith-yellow"/>
   <a href="https://github.com/Somyabhawsar45/Agentic-Chatbot/actions/workflows/tests.yml"><img src="https://github.com/Somyabhawsar45/Agentic-Chatbot/actions/workflows/tests.yml/badge.svg"/></a>
   <img src="https://img.shields.io/badge/License-MIT-green"/>
-  <a href="https://netra-agentic-ai.streamlit.app"><img src="https://img.shields.io/badge/Live-Demo-brightgreen"/></a>
+  <a href="https://netra-agent.streamlit.app"><img src="https://img.shields.io/badge/Live-Demo-brightgreen"/></a>
 </p>
 
 ---
 
 ## 🔗 Live Demo
-[netra-agentic-ai.streamlit.app](https://netra-agentic-ai.streamlit.app) — no API key needed (demo key with a daily message limit; add your own Groq key in ⚙ Settings for unlimited use).
+[netra-agent.streamlit.app](https://netra-agent.streamlit.app) — no API key needed (demo key with a daily message limit; add your own Groq key in ⚙ Settings for unlimited use).
 
 ## 🚀 Features
-- 🧠 **Netra Agent (default)** — One agent that decides on its own whether to answer directly, search the web (Tavily) or search your attached PDF (FAISS RAG), looping through tools ReAct-style
+Four modes, each with one clear job:
+
+- 💬 **Chat (default)** — fast conversation with the model; attach an image to ask about it. Points you to Web Search when a question needs live facts
+- 🌐 **Web Search** — a ReAct agent that searches with Tavily when it needs to and cites its sources; news digests ("Today's top AI news") are one click away in its suggestions
+- 📄 **Ask Your Docs** — upload a PDF with **+** and ask about it (details below)
+- 🔬 **Deep Research** — a team of agents writes a cited report (details below)
+
+Chat and Web Search share the agent core:
   - **Real LangGraph memory** — compiled with a checkpointer (Postgres or SQLite); each conversation is a `thread_id`, so only the new message is sent and LangGraph restores the full history (incl. tool calls) itself. History is trimmed to recent turns to fit the context window
   - **Long-term memory across chats** — the agent calls a `save_memory` tool when you share lasting facts ("Name is Somya", "prefers short answers") and recalls them in *every* conversation; view or delete them in the sidebar's 🧠 Memory panel
   - **Loop guard** — at most 2 tool rounds per question, then the model is forced to answer (`tool_choice="none"`)
-  - **Live execution trace** — every node, tool call (with arguments), tool result size and step timing, streamed as it happens
-- 🔬 **Deep Research (multi-agent + human-in-the-loop)** — a planner splits the topic into sub-questions, the graph **pauses (`interrupt`) so you can edit/approve the plan**, then **parallel researcher agents** (LangGraph `Send` API) search and take notes, a writer drafts a cited report and a critic reviews it (one revision loop). Reports download as Markdown
+  - **Live execution trace** (Web Search) — every tool call (with arguments), result size and step timing, streamed as it happens
+  - Attaching a PDF in Chat or Web Search opens it in a new Ask Your Docs chat
+- 🔬 **Deep Research (multi-agent + human-in-the-loop)** — a planner splits the topic into sub-questions, the graph **pauses (`interrupt`) so you can edit/approve the plan**, then **parallel researcher agents** (LangGraph `Send` API) search and take notes, a writer drafts a cited report and a critic reviews it (one revision loop). The writer and critic use the bigger `gpt-oss-120b` (set `RESEARCH_WRITER_MODEL` to change it). Reports download as Markdown
 - 👍 **Feedback loop** — rate any answer; ratings are stored and attached to the exact LangSmith run
-- 🎨 **Premium UI** — black + electric-blue design system, message cards, starter prompts per mode, 📎 PDF attach inside the chat box, grouped & searchable history with rename, settings popover, chat export
-- 📄 **Chat With PDF** — RAG with FAISS + local MiniLM embeddings (no external embedding API, no quota); answers cite **page numbers**, and a "From your PDF" box shows the exact passages used
-- 🌐 **Web Search** — Tavily + ReAct agent (LLM decides when to search), with a deduplicated Sources box
-- 📰 **News Summary** — Map-Reduce summarization across multiple sources
-- 🤖 **Basic Chatbot** — Multi-turn conversation, answers stream token-by-token
+- 🎨 **Premium UI** — black + electric-blue design system, message cards, starter prompts on a new chat only (no suggestions once you are chatting), + to attach a PDF or image inside the chat box, grouped & searchable history with rename, settings popover, chat export
+- 📄 **Ask Your Docs** — RAG with FAISS + local MiniLM embeddings (no external embedding API, no quota); answers cite **page numbers**, and a "From your PDF" box shows the exact passages used
+  - Table-of-contents and index lines ("Features ........ 34") are dropped, so they can't crowd out real passages
+  - Whole-document questions ("summarize it", "what's the conclusion?") also read the document's opening and closing passages; follow-ups are rewritten into standalone search queries
+  - Suggestions appear once a document is loaded, and only questions that fit any kind of PDF
 - 🔐 **User Authentication** — bcrypt password hashing; private, per-user chat history (ChatGPT-style sidebar)
 - 🔑 **Stay signed in + Google sign-in** — new accounts go straight into the app; "Keep me signed in" skips the login page for 30 days (random token in a cookie, only its hash stored, removed on sign-out); optional "Continue with Google" via Streamlit's built-in OpenID Connect
 - ⚡ **Try without signing up** — one-click guest sessions with their own message allowance; guest data is deleted after 2 days
 - 🎙 **Voice input** — a mic in the chat box; voice notes are transcribed by Groq Whisper (`whisper-large-v3-turbo`)
 - 🔗 **Share an answer** — a public read-only link to one answer (never the rest of the chat), removable any time
-- 🧵 **Long runs keep going** — Deep Research and News run in the background, so switching modes doesn't stop them; the result is saved to the chat
+- 🧵 **Long runs keep going** — Deep Research runs in the background, so switching modes doesn't stop them; the result is saved to the chat
 - 🛟 **Rate-limit fallback** — on a Groq rate limit the app switches to a backup key or a fallback model instead of failing
 - ☁️ **Persistent cloud storage** — users, chats, agent memory and PDF indexes in Postgres (Supabase), so nothing resets when the app restarts. Falls back to a local SQLite file when no database URL is set
 - 📈 **Observability** — LangSmith tracing of every graph run, labelled by feature, user and conversation
@@ -51,9 +59,10 @@
 ![Netra AI Architecture](assets/architecture.png)
 
 ```
-Netra Agent:    START → agent ⇄ tools (tavily_search, search_pdf, save_memory) → END   [checkpointer = memory]
+Chat:           START → agent ⇄ tools (save_memory) → END                     [checkpointer = memory]
+Web Search:     START → agent ⇄ tools (tavily_search, save_memory) → END      [checkpointer = memory]
+Ask Your Docs:  START → pdf_rag (retrieve + whole-document passages → answer with page citations) → END
 Deep Research:  START → planner → human_review (interrupt) ─Send×N→ researcher (parallel) → writer ⇄ critic → finalize → END
-AI News:        START → fetch_news → summarize_news (map → reduce) → save_result → END
 ```
 
 ## 🛠 Tech Stack
@@ -178,7 +187,7 @@ src/langgraphagenticai/
 ├── main.py                     # picks the mode, builds/caches the graph, daily limit
 ├── settings.py                 # .env / Streamlit secrets → environment
 ├── graph/graph_builder.py      # one LangGraph per mode
-├── nodes/                      # Netra agent, Deep Research team, chatbot, PDF RAG, AI News, loop guard
+├── nodes/                      # agent (Chat / Web Search), Deep Research team, PDF RAG, news digest (API), loop guard
 ├── tools/                      # tavily_search, search_pdf, save_memory
 ├── memory/checkpointer.py      # PostgresSaver / SqliteSaver
 ├── rag/pdf_rag_utils.py        # PDF → page-aware chunks → FAISS (stored in the DB)

@@ -6,6 +6,7 @@ Each conversation's FAISS index is serialized and stored in the database
 cache avoids re-loading the index on every question.
 """
 import importlib.util
+import re
 import os
 import threading
 from collections import OrderedDict
@@ -114,6 +115,27 @@ def chunk_text(text: str):
     return _splitter().split_text(text)
 
 
+# Table-of-contents / index lines: "Features ........ 34", "Log Viewer …… 48". They share words with
+# almost any question, so they used to crowd out the real passages (and answers came back empty).
+_LEADER = re.compile(r"(?:\.\s?){6,}|…{3,}|_{6,}")
+
+
+def is_toc_line(line: str) -> bool:
+    return bool(_LEADER.search(line))
+
+
+def strip_toc_lines(text: str) -> str:
+    return "\n".join(line for line in text.splitlines() if not is_toc_line(line))
+
+
+def looks_like_toc(text: str) -> bool:
+    """True when a passage is mostly table-of-contents lines (indexes built before this filter)."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    if not lines:
+        return True
+    return sum(is_toc_line(line) for line in lines) / len(lines) >= 0.4 or len(_LEADER.findall(text)) >= 3
+
+
 def chunk_pages(pages: list, source: str = "document.pdf"):
     """
     Split page by page so every chunk knows its page number (for citations).
@@ -122,6 +144,7 @@ def chunk_pages(pages: list, source: str = "document.pdf"):
     splitter = _splitter()
     texts, metadatas = [], []
     for page_number, page_text in enumerate(pages, start=1):
+        page_text = strip_toc_lines(page_text)
         if not page_text.strip():
             continue
         for chunk in splitter.split_text(page_text):
@@ -220,16 +243,46 @@ def load_index(conversation_id):
     return vectorstore
 
 
+def _as_passage(d) -> dict:
+    return {"text": d.page_content, "page": d.metadata.get("page"), "source": d.metadata.get("source")}
+
+
 def retrieve(conversation_id, query: str, k: int = 4) -> list:
-    """Top-k passages as dicts: {"text", "page", "source"} (page is None for old indexes)."""
+    """Top-k passages as dicts: {"text", "page", "source"} (page is None for old indexes).
+    Table-of-contents passages (still in indexes built before they were filtered out) are skipped."""
     vectorstore = load_index(conversation_id)
     if vectorstore is None:
         return []
-    docs = vectorstore.similarity_search(query, k=k)
-    return [
-        {"text": d.page_content, "page": d.metadata.get("page"), "source": d.metadata.get("source")}
-        for d in docs
-    ]
+    docs = vectorstore.similarity_search(query, k=k * 3)
+    useful = [d for d in docs if not looks_like_toc(d.page_content)] or docs
+    return [_as_passage(d) for d in useful[:k]]
+
+
+def document_passages(conversation_id, first: int = 5, last: int = 3) -> list:
+    """
+    The opening and closing passages of the document, in page order. Questions about the WHOLE
+    document ("summarize it", "what's the conclusion?") can't be answered from a few passages that
+    happen to share words with the question; the beginning and end say what it is and how it ends.
+    """
+    vectorstore = load_index(conversation_id)
+    if vectorstore is None:
+        return []
+    ids = [vectorstore.index_to_docstore_id[i] for i in sorted(vectorstore.index_to_docstore_id)]
+    docs = [vectorstore.docstore.search(doc_id) for doc_id in ids]
+    docs = [d for d in docs if hasattr(d, "page_content") and not looks_like_toc(d.page_content)]
+    picked = docs if len(docs) <= first + last else docs[:first] + docs[-last:]
+    return [_as_passage(d) for d in picked]
+
+
+def merge_passages(*groups) -> list:
+    """Several passage lists -> one, without duplicates, in page order."""
+    seen, merged = set(), []
+    for group in groups:
+        for p in group:
+            if p["text"] not in seen:
+                seen.add(p["text"])
+                merged.append(p)
+    return sorted(merged, key=lambda p: (p.get("page") is None, p.get("page") or 0))
 
 
 def retrieve_chunks(conversation_id, query: str, k: int = 4):

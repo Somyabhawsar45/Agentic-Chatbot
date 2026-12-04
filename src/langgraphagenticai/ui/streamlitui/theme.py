@@ -971,16 +971,6 @@ div[class*="st-key-mode_chips"] button [data-testid="stIconMaterial"]{ font-size
     .hero .caps{ display: none; }      /* on phones the tappable mode chips replace the info-only tags */
 }
 
-/* "Get another digest" pills under a news report */
-div[class*="st-key-newsagain_row"]{ flex-wrap: wrap !important; margin-left: 38px; width: calc(100% - 38px) !important; }
-div[class*="st-key-newsagain_row"] button{
-    background: transparent !important; border: 1px solid var(--border-strong) !important; border-radius: 999px !important;
-    padding: 4px 12px !important; min-height: 0 !important; box-shadow: none !important;
-}
-div[class*="st-key-newsagain_row"] button p{ font-size: 12.5px !important; color: var(--text-2) !important; }
-div[class*="st-key-newsagain_row"] button [data-testid="stIconMaterial"]{ font-size: 16px !important; color: var(--accent-2) !important; }
-div[class*="st-key-newsagain_row"] button:hover{ border-color: var(--accent) !important; }
-
 /* PDF page chips: the pages the answer cites first; the others it looked at are quieter */
 .cite-also-label{ margin-left: 8px; }
 .cite-chip.also summary{ background: transparent; border-color: var(--border-strong); color: var(--text-3); font-weight: 500; }

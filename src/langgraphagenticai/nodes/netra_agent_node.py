@@ -27,6 +27,10 @@ WEB_GUIDE = (
     "- Use `tavily_search` for current events, recent facts or prices. "
     "One search is usually enough; then answer from the results instead of searching again."
 )
+NO_WEB_GUIDE = (
+    "- You can't browse the web here. For live facts (news, prices, scores, anything after your "
+    "training), give what you know, say it may be out of date, and suggest the **Web Search** mode."
+)
 PDF_GUIDE = (
     "- A document is attached to this conversation{name}. For any question that could be about it, "
     "including the company, people or figures it describes, call `search_pdf` FIRST and answer from it. "
@@ -70,7 +74,7 @@ class NetraAgentNode:
         configurable = config.get("configurable", {})
         conversation_id = configurable.get("conversation_id")
         user_id = configurable.get("user_id")
-        has_pdf = pdf_rag_utils.has_index(conversation_id)
+        has_pdf = bool(self.pdf_tools) and pdf_rag_utils.has_index(conversation_id)
         has_user = user_id is not None
 
         tools = (
@@ -79,7 +83,7 @@ class NetraAgentNode:
             + (list(self.memory_tools) if has_user else [])
         )
         guides = (
-            ([WEB_GUIDE] if self.web_tools else [])
+            ([WEB_GUIDE] if self.web_tools else [NO_WEB_GUIDE])
             + ([pdf_guide(db_utils.get_pdf_filename(conversation_id))] if has_pdf else [])
             + ([MEMORY_GUIDE] if has_user and self.memory_tools else [])
         )
