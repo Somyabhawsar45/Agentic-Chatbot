@@ -325,7 +325,10 @@ class Typewriter:
 HINTS_OFF_CSS = (
     "<style>"
     '[data-testid="stChatInput"] div:has(> textarea:placeholder-shown)::after{content:none !important;animation:none !important;}'
-    '[data-testid="stChatInput"] textarea::placeholder{color:var(--text-3, #8b93a7) !important;}'
+    # more specific than typing_hints_css's "hide the real placeholder" rule, which is still on the
+    # page during the run that sends the first message (otherwise the box went blank)
+    '[data-testid="stChatInput"][data-testid] div:has(> textarea:placeholder-shown) textarea::placeholder'
+    '{color:var(--text-3, #8b93a7) !important;}'
     "</style>"
 )
 
