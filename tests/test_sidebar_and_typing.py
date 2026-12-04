@@ -67,7 +67,9 @@ def test_typing_hints_css():
 def test_every_mode_has_hints():
     for usecase in ("Netra Agent", "Basic Chatbot", "Chatbot With Web", "Chat with PDF", "AI News", "Deep Research"):
         assert hints(usecase), usecase
-    assert "What happened in AI this week?" in hints("AI News")
+    # removed modes show the hints of the mode that replaced them
+    assert hints("AI News") == hints("Chatbot With Web")
+    assert any("news" in h.lower() for h in hints("Chatbot With Web"))
 
 
 def test_sample_report_pages_and_questions():

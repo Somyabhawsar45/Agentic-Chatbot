@@ -8,7 +8,7 @@ import streamlit as st
 
 from src.langgraphagenticai.ui.uiconfigfile import Config
 from src.langgraphagenticai.database import db_utils
-from src.langgraphagenticai.ui.streamlitui.modes import NAV_ORDER, hints, mode
+from src.langgraphagenticai.ui.streamlitui.modes import AGENT_MODES, NAV_ORDER, current_mode, hints, mode
 from src.langgraphagenticai.ui.streamlitui.components import css_string, typing_hints_css
 from src.langgraphagenticai.ui.streamlitui.theme import CSS, FONTS, html_block
 from src.langgraphagenticai.ui.streamlitui.brand import eye_html, logo_image
@@ -17,7 +17,7 @@ from src.langgraphagenticai.ui.streamlitui.brand import eye_html, logo_image
 NAV_ITEMS = [(u, mode(u)["icon"], mode(u)["label"]) for u in NAV_ORDER]
 USECASE_LABELS = {v: label for v, _, label in NAV_ITEMS}
 
-WEB_MODES = ["Chatbot With Web", "AI News", "Netra Agent", "Deep Research"]
+WEB_MODES = ["Chatbot With Web", "Deep Research"]
 LOGO_PATH = Path(__file__).resolve().parents[4] / "assets" / "logo.png"
 
 
@@ -111,6 +111,15 @@ def _open_conversation(convo_id: int, usecase: str = None):
     active mode too keeps the mode switch from starting a fresh chat.
     """
     reset_conversation_state()
+    if usecase in ("Netra Agent", "AI News"):
+        # a chat from a removed mode: an agent chat that had a PDF continues in Ask Your Docs
+        from src.langgraphagenticai.rag import pdf_rag_utils
+        from src.langgraphagenticai.memory.checkpointer import delete_thread
+        if usecase == "Netra Agent" and pdf_rag_utils.has_index(convo_id):
+            usecase = "Chat with PDF"
+        else:
+            usecase = current_mode(usecase)
+        delete_thread(convo_id)   # its memory is rebuilt from the saved messages on the next turn
     if usecase and usecase in NAV_ORDER:
         st.session_state.selected_usecase_value = usecase
         st.session_state.active_usecase = usecase
@@ -140,7 +149,7 @@ def _delete_chat(convo_id: int, usecase: str):
     if not db_utils.owns_conversation(_user_id(), convo_id):
         return
     db_utils.delete_conversation(convo_id)
-    if usecase == "Netra Agent":
+    if usecase in AGENT_MODES + ("Netra Agent",):
         from src.langgraphagenticai.memory.checkpointer import delete_thread
         delete_thread(convo_id)
     if st.session_state.current_conversation_id == convo_id:
@@ -286,6 +295,10 @@ class LoadStreamlitUI:
             unsafe_allow_html=True,
         )
 
+        if st.session_state.selected_usecase_value not in NAV_ORDER:   # a removed mode (old session)
+            st.session_state.selected_usecase_value = current_mode(st.session_state.selected_usecase_value)
+            if st.session_state.selected_usecase_value not in NAV_ORDER:
+                st.session_state.selected_usecase_value = NAV_ORDER[0]
         self.user_controls["selected_usecase"] = st.session_state.selected_usecase_value
 
         # ---- usecase switch -> fresh conversation ----
@@ -347,12 +360,12 @@ class LoadStreamlitUI:
         pinned = bool(convo.get("pinned"))
         state = "on" if st.session_state.current_conversation_id == convo_id else "off"
         usecase = convo.get("usecase") or self.user_controls["selected_usecase"]
-        icon = "keep" if pinned else (mode(usecase)["icon"] if usecase in NAV_ORDER else "chat")
+        icon = "keep" if pinned else (mode(usecase)["icon"] if current_mode(usecase) in NAV_ORDER else "chat")
         with st.container(key=f"histitem_{state}_{stage}_{convo_id}", horizontal=True,
                           vertical_alignment="center", gap="small"):
             # long enough for a widened sidebar; CSS ends it with "…" where it doesn't fit
             st.button(truncate(convo["title"], 70), key=f"convo_{stage}_{convo_id}", width="stretch",
-                      help=f"{mode(usecase)['label'] if usecase in NAV_ORDER else usecase} · {convo['title']}",
+                      help=f"{mode(usecase)['label'] if current_mode(usecase) in NAV_ORDER else usecase} · {convo['title']}",
                       on_click=_open_conversation, args=(convo_id, usecase), icon=f":material/{icon}:")
             with st.popover("", icon=":material/more_horiz:", help="Chat options"):
                 # a compact menu: Pin, Rename (type and press Enter), Delete
@@ -418,12 +431,14 @@ class LoadStreamlitUI:
                 chips += (f'<span class="chip"><span class="material-symbols-outlined">attach_file</span>'
                           f'{html.escape(truncate(pdf_name, 28))}</span>')
 
-        # the empty message box types out example questions for this mode
-        st.markdown(typing_hints_css(hints(usecase)), unsafe_allow_html=True)
+        in_chat = bool(st.session_state.chat_history or st.session_state.current_conversation_id)
+        # only on the welcome screen does the empty message box type out example questions;
+        # inside a chat it just says "Message Netra…" (suggestions there get in the way)
+        if not in_chat:
+            st.markdown(typing_hints_css(hints(usecase)), unsafe_allow_html=True)
 
         with st.container(key="topbar", horizontal=True, vertical_alignment="center", gap="small"):
             # left: the mode, only inside a chat (the welcome screen already says it in big letters)
-            in_chat = bool(st.session_state.chat_history or st.session_state.current_conversation_id)
             label = (f'<div class="topbar-mode"><span class="material-symbols-outlined">{info["icon"]}</span>'
                      f'{html.escape(info["label"])}{chips}</div>') if in_chat else "&nbsp;"
             st.markdown(label, unsafe_allow_html=True, width="stretch")
@@ -455,7 +470,7 @@ class LoadStreamlitUI:
 
         if usecase in WEB_MODES:
             self.user_controls["TAVILY_API_KEY"] = self._api_key_input(
-                "Tavily API Key", "TAVILY_API_KEY", required=(usecase != "Netra Agent")
+                "Tavily API Key", "TAVILY_API_KEY", required=True
             )
 
 

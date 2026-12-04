@@ -9,13 +9,14 @@ from src.langgraphagenticai.nodes.ai_news_node import AINewsNode
 
 
 class GraphBuilder:
-    def __init__(self, model, tavily_api_key=None):
+    def __init__(self, model, tavily_api_key=None, writer_model=None):
         self.llm=model
         self.tavily_api_key = tavily_api_key
+        self.writer_llm = writer_model or model   # Deep Research's writer and critic (a bigger model)
         self.graph_builder=StateGraph(State)
-        self.checkpointer = None  # only the Netra Agent uses LangGraph memory
+        self.checkpointer = None  # Chat, Web Search and Deep Research use LangGraph memory
 
-    def netra_agent_build_graph(self):
+    def netra_agent_build_graph(self, web: bool = True, pdf: bool = True):
         """
         The unified Netra Agent (ReAct loop with long-term memory):
 
@@ -34,8 +35,8 @@ class GraphBuilder:
         from src.langgraphagenticai.tools.memory_tool import save_memory
         from src.langgraphagenticai.memory.checkpointer import get_checkpointer
 
-        web_tools = get_tools(self.tavily_api_key) if self.tavily_api_key else []
-        pdf_tools = [search_pdf]
+        web_tools = get_tools(self.tavily_api_key) if (web and self.tavily_api_key) else []
+        pdf_tools = [search_pdf] if pdf else []
         memory_tools = [save_memory]
 
         agent = NetraAgentNode(self.llm, web_tools=web_tools, pdf_tools=pdf_tools, memory_tools=memory_tools)
@@ -135,7 +136,7 @@ class GraphBuilder:
         from src.langgraphagenticai.nodes.research_nodes import ResearchTeam
         from src.langgraphagenticai.memory.checkpointer import get_checkpointer
 
-        team = ResearchTeam(self.llm, self.tavily_api_key)
+        team = ResearchTeam(self.llm, self.tavily_api_key, writer_llm=self.writer_llm)
         self.graph_builder = StateGraph(ResearchState)
 
         self.graph_builder.add_node("planner", team.planner)
@@ -159,14 +160,16 @@ class GraphBuilder:
         """
         Sets up the graph for the selected use case.
         """
-        if usecase == "Netra Agent":
+        if usecase == "Netra Agent":        # removed from the UI; kept for old callers
             self.netra_agent_build_graph()
         if usecase == "Deep Research":
             self.deep_research_build_graph()
         if usecase == "Basic Chatbot":
-            self.basic_chatbot_build_graph()
+            # Chat: the agent with long-term memory, no web and no PDF tools (fast)
+            self.netra_agent_build_graph(web=False, pdf=False)
         if usecase == "Chatbot With Web":
-            self.chatbot_with_tools_build_graph()
+            # Web Search: the agent with Tavily search and long-term memory
+            self.netra_agent_build_graph(web=True, pdf=False)
         if usecase == "AI News":
             self.ai_news_builder_graph()
         if usecase == "Chat with PDF":

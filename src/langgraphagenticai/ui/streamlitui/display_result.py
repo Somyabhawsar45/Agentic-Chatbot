@@ -8,21 +8,21 @@ from langchain_core.messages import HumanMessage, AIMessage, AIMessageChunk, Too
 
 from src.langgraphagenticai import jobs, vision
 from src.langgraphagenticai.database import db_utils
-from src.langgraphagenticai.ui.streamlitui.modes import NAV_ORDER, mode
+from src.langgraphagenticai.ui.streamlitui.modes import AGENT_MODES, NAV_ORDER, mode
 from src.langgraphagenticai.ui.streamlitui.theme import html_block
 from src.langgraphagenticai.ui.streamlitui.brand import eye_html
 from src.langgraphagenticai.ui.streamlitui import sample_doc
 from src.langgraphagenticai.ui.streamlitui.components import (  # noqa: F401  (re-exported)
     ResearchProgress, citation_chips_html, clean_markdown, clean_snippet, dedupe_citations, describe_step,
     friendly_error, get_domain, report_header_html, safe_url, share_title, share_url, source_pills_html,
-    timeline_html, typed_html, unique_sources, copy_button_html,
+    timeline_html, typed_html, unique_sources, copy_button_html, HINTS_OFF_CSS,
 )
 
 REPORT_MODES = ("Deep Research", "AI News")   # answers that get a "Download report" button
 BACKGROUND_MODES = REPORT_MODES               # long runs that keep going when you switch modes
 # answers you can stop and regenerate, and questions you can edit and send again
-CHAT_MODES = ("Netra Agent", "Basic Chatbot", "Chatbot With Web", "Chat with PDF")
-VISION_MODES = ("Netra Agent", "Basic Chatbot", "Chatbot With Web")   # attach a picture, ask about it
+CHAT_MODES = ("Basic Chatbot", "Chatbot With Web", "Chat with PDF")
+VISION_MODES = ("Basic Chatbot", "Chatbot With Web")   # attach a picture, ask about it
 
 # a small, still Netra eye to the left of every answer (no "card" around answers any more)
 AI_HEAD = '<div class="ai-head">' + eye_html(26, "still", px=64) + '</div>'
@@ -333,7 +333,7 @@ def _rewind(conversation_id: int, index: int, text: str, usecase: str):
     images = st.session_state.get("msg_images") or {}
     for key in [k for k in images if k.startswith(f"{conversation_id}:") and int(k.split(":")[1]) >= index]:
         images.pop(key)
-    if usecase == "Netra Agent":
+    if usecase in AGENT_MODES:
         # the agent's own memory of this chat is rebuilt from the saved messages on the next turn
         from src.langgraphagenticai.memory.checkpointer import delete_thread
         delete_thread(conversation_id)
@@ -373,11 +373,6 @@ def _switch_mode(usecase: str):
 
 def _start_prompt(prompt: str):
     st.session_state.pending_prompt = prompt
-
-
-def _start_news(timeframe: str):
-    st.session_state.IsFetchButtonClicked = True
-    st.session_state.timeframe = timeframe
 
 
 def _set_research_action(action: str, job_id: str):
@@ -546,32 +541,36 @@ class DisplayResultStreamlit:
         user = st.session_state.get("authenticated_user") or {}
         first_name = html.escape(((user.get("name") or user.get("username") or "").split() or ["there"])[0])
 
-        if self.usecase == "Netra Agent":
+        if self.usecase == "Basic Chatbot":
             title = f"Hi {first_name}, what can I help with?"
-        elif self.usecase == "AI News":
-            title = "Your AI news digest"
         else:
             title = info["label"]
 
-        if self.usecase == "Netra Agent":   # the greeting types itself out; its second half is blue
+        if self.usecase == "Basic Chatbot":   # the greeting types itself out; its second half is blue
             title = typed_html(f"Hi {html.unescape(first_name)}, ", "what can I help with?")
 
-        # the sample PDF lives in Chat with PDF only (the Netra Agent page stays clean)
+        # the sample PDF lives in Ask Your Docs only (the Chat page stays clean)
         pdf_mode = self.usecase == "Chat with PDF"
         hint = ""
         sample_open = pdf_mode and sample_doc.is_sample_open()
+        has_doc = False
+        if pdf_mode:
+            from src.langgraphagenticai.rag import pdf_rag_utils
+            has_doc = pdf_rag_utils.has_index(st.session_state.get("current_conversation_id"))
         if sample_open:
             hint = (f'<div class="hero-hint">📎 <b>{html.escape(sample_doc.SAMPLE_NAME)}</b> is loaded. '
                     'Try a question below, or attach your own PDF.</div>')
+        elif pdf_mode and has_doc:
+            hint = '<div class="hero-hint">Your document is ready. Ask anything about it below.</div>'
         elif pdf_mode:
-            hint = '<div class="hero-hint">Attach a PDF with the <b>📎 clip</b> in the message box below, or try a sample.</div>'
+            hint = '<div class="hero-hint">Upload a PDF with the <b>+</b> in the message box below, or try a sample.</div>'
         caps = "".join(
             f'<span class="cap"><span class="material-symbols-outlined">{icon}</span>{html.escape(text)}</span>'
             for icon, text in info.get("caps", [])
         )
 
-        # the Netra Agent greets you with the living eye; other modes show their own icon
-        eye = eye_html(58) if self.usecase == "Netra Agent" else ""
+        # Chat greets you with the living eye; other modes show their own icon
+        eye = eye_html(58) if self.usecase == "Basic Chatbot" else ""
         badge = (f'<div class="hero-badge hero-eye">{eye}</div>' if eye
                  else f'<div class="hero-badge"><span class="material-symbols-outlined">{info["icon"]}</span></div>')
 
@@ -608,16 +607,13 @@ class DisplayResultStreamlit:
                     st.button(mode(other)["label"], icon=f":material/{mode(other)['icon']}:",
                               key=f"modechip_{other.replace(' ', '_')}", on_click=_switch_mode, args=(other,))
 
-        starters = sample_doc.SAMPLE_QUESTIONS if sample_open else info.get("starters", [])
+        if sample_open:
+            starters = sample_doc.SAMPLE_QUESTIONS
+        elif pdf_mode and not has_doc:
+            starters = []   # nothing to ask about yet: the sample button above is the suggestion
+        else:
+            starters = info.get("starters", [])
         if not starters:
-            return
-        if self.usecase == "AI News":
-            cols = st.columns(len(starters))
-            for i, (icon, timeframe) in enumerate(starters):
-                with cols[i]:
-                    with st.container(key=f"starter_{i}"):
-                        st.button(f"{timeframe} digest", icon=f":material/{icon}:", key=f"starter_btn_{i}",
-                                  width="stretch", on_click=_start_news, args=(timeframe,))
             return
 
         _, middle, _ = st.columns([0.08, 1, 0.08])
@@ -628,14 +624,6 @@ class DisplayResultStreamlit:
                     with st.container(key=f"starter_{i}"):
                         st.button(prompt, icon=f":material/{icon}:", key=f"starter_btn_{i}",
                                   width="stretch", on_click=_start_prompt, args=(prompt,))
-
-    def _render_news_again(self):
-        st.markdown('<div class="sidebar-label" style="margin-left:38px">Get another digest</div>', unsafe_allow_html=True)
-        # small pills in one row (each sized to its label)
-        with st.container(key="newsagain_row", horizontal=True, gap="small"):
-            for i, (icon, timeframe) in enumerate(mode("AI News")["starters"]):
-                st.button(f"{timeframe} digest", icon=f":material/{icon}:", key=f"news_again_{i}",
-                          on_click=_start_news, args=(timeframe,))
 
     def _render_plan_review(self, job):
         text_key = f"research_plan_text_{job.id}"
@@ -667,6 +655,7 @@ class DisplayResultStreamlit:
         if not history and not self.user_message:
             self._render_welcome()
             return
+        st.markdown(HINTS_OFF_CSS, unsafe_allow_html=True)   # no typed suggestions inside a chat
 
         for index, (role, message) in enumerate(history):
             if role == "user":
@@ -675,7 +664,6 @@ class DisplayResultStreamlit:
                 self._render_assistant(message, index)
 
         handler = {
-            "Netra Agent": self._run_netra_agent,
             "Basic Chatbot": self._run_basic_chatbot,
             "Chatbot With Web": self._run_web_search,
             "AI News": self._run_ai_news,
@@ -690,8 +678,6 @@ class DisplayResultStreamlit:
         if self.usecase in BACKGROUND_MODES and not self._job_started:
             self._render_job_state()
 
-        if self.usecase == "AI News" and st.session_state.chat_history:
-            self._render_news_again()
 
     def _save_stopped_answer(self):
         """'Stop' was clicked while an answer was being written: keep what was written so far."""
@@ -705,7 +691,7 @@ class DisplayResultStreamlit:
             return
         text = (partial.get("text") or "").strip()
         self._persist("assistant", f"{text}\n\n*Stopped*" if text else "*Stopped before answering.*")
-        if self.usecase == "Netra Agent":
+        if self.usecase in AGENT_MODES:
             # the interrupted run may have left a half-finished tool call in the agent's memory;
             # it is rebuilt from the saved messages on the next turn instead
             from src.langgraphagenticai.memory.checkpointer import delete_thread
@@ -754,7 +740,8 @@ class DisplayResultStreamlit:
             return ""
         return "\n\nWhat you know about the user:\n" + "\n".join(f"- {m['content']}" for m in memories)
 
-    def _run_netra_agent(self):
+    def _run_agent(self, show_sources: bool, show_trace: bool):
+        """Chat and Web Search: the tool-using agent, with this chat's memory kept by the checkpointer."""
         if not self._start_turn():
             return
         from src.langgraphagenticai.memory.checkpointer import agent_config
@@ -770,7 +757,7 @@ class DisplayResultStreamlit:
 
         answer = stream_graph_answer(
             self.graph, {"messages": new_messages}, answer_nodes={"agent"}, config=config,
-            show_sources=True, show_trace=True, card_key=self._next_card_key(),
+            show_sources=show_sources, show_trace=show_trace, card_key=self._next_card_key(),
         )
         self._persist_answer(answer)
 
@@ -799,37 +786,16 @@ class DisplayResultStreamlit:
         answer = stream_llm_answer(vision.vision_llm(self.api_key), [system] + past + [current],
                                    card_key=self._next_card_key())
         self._persist_answer(answer)
-        if self.usecase == "Netra Agent":
+        if self.usecase in AGENT_MODES:
             # the agent picks this exchange up from the saved chat on its next turn
             from src.langgraphagenticai.memory.checkpointer import delete_thread
             delete_thread(cid)
 
     def _run_basic_chatbot(self):
-        if not self._start_turn():
-            return
-        history = [SystemMessage(content=(
-            "You are Netra, an intelligent agentic AI assistant. You remember everything the user "
-            "shares with you and respond helpfully and concisely." + self._memory_note()
-        ))] + self._history_as_messages()
-        answer = stream_graph_answer(
-            self.graph, {"messages": history}, answer_nodes={"chatbot"}, config=self._run_config(),
-            card_key=self._next_card_key(),
-        )
-        self._persist_answer(answer)
+        self._run_agent(show_sources=False, show_trace=False)
 
     def _run_web_search(self):
-        if not self._start_turn():
-            return
-        history = [SystemMessage(content=(
-            "You are Netra, an intelligent agentic AI assistant with web search capability. "
-            "Use search results to give accurate, up-to-date answers and cite sources as markdown links."
-        ))] + self._history_as_messages()
-        # Only this turn's answer is rendered/saved — old answers in `history` are not repeated.
-        answer = stream_graph_answer(
-            self.graph, {"messages": history}, answer_nodes={"chatbot"}, config=self._run_config(),
-            show_sources=True, show_trace=True, card_key=self._next_card_key(),
-        )
-        self._persist_answer(answer)
+        self._run_agent(show_sources=True, show_trace=True)
 
     def _run_ai_news(self):
         if self._busy() or self._run_again(lambda text: self._start_job({"messages": [HumanMessage(content=text)]})):

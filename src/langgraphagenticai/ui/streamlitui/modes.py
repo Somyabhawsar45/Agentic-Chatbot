@@ -2,67 +2,44 @@
 
 # internal value -> display info
 MODES = {
-    "Netra Agent": {
-        "icon": "auto_awesome",
-        "label": "Netra Agent",
-        "caps": [("public", "Web search"), ("description", "Reads your PDFs"), ("psychology", "Remembers you"), ("route", "Picks its own tools")],
-        "tagline": "Searches the web, reads your PDFs and remembers you, and decides how to answer each message.",
-        "starters": [
-            ("public", "What are the biggest AI announcements this week?"),
-            ("psychology", "Remember that I prefer short, bullet-point answers"),
-            ("table_chart", "Compare RAG and fine-tuning in a table"),
-            ("person", "What do you remember about me?"),
-        ],
-        "pdf": True,
-    },
     "Basic Chatbot": {
         "icon": "chat",
-        "label": "Basic Chatbot",
-        "caps": [("bolt", "Fast replies"), ("forum", "Multi-turn memory"), ("stream", "Streams as it types")],
-        "tagline": "A fast, plain conversation with the model. No tools, just chat.",
+        "label": "Chat",
+        "caps": [("bolt", "Fast replies"), ("psychology", "Remembers you"), ("image", "Reads your images")],
+        "tagline": "Talk, write, code and brainstorm. Fast answers that remember what you tell it.",
         "starters": [
             ("school", "Explain transformers like I'm new to AI"),
-            ("quiz", "Give me 5 interview questions on LangGraph"),
-            ("edit_note", "Write a haiku about debugging at 2 AM"),
-            ("flight", "Plan a relaxed 3-day trip to Goa"),
+            ("mail", "Write a polite email asking for a deadline extension"),
+            ("code", "Why is this slow: for x in a: if x in b: ..."),
+            ("psychology", "Remember that I prefer short, bullet-point answers"),
         ],
     },
     "Chatbot With Web": {
         "icon": "public",
         "label": "Web Search",
-        "caps": [("public", "Live web results"), ("link", "Cited sources"), ("loop", "Up to 2 searches per question")],
-        "tagline": "Live answers from the web with sources, powered by Tavily.",
+        "caps": [("public", "Live web results"), ("link", "Cited sources"), ("newspaper", "News digests")],
+        "tagline": "Live answers and news from the web, with sources, powered by Tavily.",
         "starters": [
-            ("bolt", "What's new with Groq this month?"),
-            ("newspaper", "Today's top technology headlines"),
+            ("newspaper", "Today's top AI news, summarized with sources"),
+            ("date_range", "This week in tech: the biggest stories"),
             ("sports_motorsports", "Who won the most recent Formula 1 race?"),
             ("currency_bitcoin", "What is the price of Bitcoin right now?"),
         ],
     },
     "Chat with PDF": {
         "icon": "description",
-        "label": "Chat With PDF",
+        "label": "Ask Your Docs",
         "caps": [("description", "Page-cited answers"), ("format_quote", "Exact quoted passages"), ("lock", "Your file stays in your chat")],
-        "tagline": "Ask questions about a document. Answers cite page numbers and quote the source passages.",
+        "tagline": "Upload a PDF and ask about it. Answers cite page numbers and quote the source passages.",
+        # shown once a document is loaded (questions that make sense for any kind of PDF)
         "starters": [
             ("summarize", "Summarize this document in 5 bullet points"),
-            ("format_list_numbered", "List the key findings with page numbers"),
-            ("warning", "What risks or limitations does it mention?"),
-            ("lightbulb", "Explain the conclusion in simple words"),
+            ("format_list_numbered", "What are the main topics, with page numbers?"),
+            ("help", "What is this document for, and who is it for?"),
+            ("lightbulb", "Explain the most important part in simple words"),
         ],
+        "hints": ["Summarize this document", "What does it say about pricing?", "Explain page 3 in simple words"],
         "pdf": True,
-    },
-    "AI News": {
-        "icon": "newspaper",
-        "label": "News Summary",
-        "caps": [("newspaper", "Many sources"), ("account_tree", "Map-reduce summary"), ("download", "Downloadable report")],
-        "tagline": "A map-reduce digest of the latest AI news from across the web.",
-        "starters": [
-            ("today", "Daily"),
-            ("date_range", "Weekly"),
-            ("calendar_month", "Monthly"),
-        ],
-        "hints": ["What happened in AI this week?", "Any big model releases today?", "Latest AI news from India"],
     },
     "Deep Research": {
         "icon": "travel_explore",
@@ -78,11 +55,22 @@ MODES = {
     },
 }
 
-NAV_ORDER = ["Netra Agent", "Basic Chatbot", "Chatbot With Web", "Chat with PDF", "AI News", "Deep Research"]
+NAV_ORDER = ["Basic Chatbot", "Chatbot With Web", "Chat with PDF", "Deep Research"]
+
+# Modes that were removed: their old chats open in the mode that replaced them.
+LEGACY_MODES = {"Netra Agent": "Basic Chatbot", "AI News": "Chatbot With Web"}
+
+# Chat and Web Search run the tool-using agent: LangGraph memory per chat (checkpointer) + long-term memory.
+AGENT_MODES = ("Basic Chatbot", "Chatbot With Web")
+
+
+def current_mode(usecase: str) -> str:
+    """The mode a (possibly removed) mode's chats open in now."""
+    return LEGACY_MODES.get(usecase, usecase)
 
 
 def mode(usecase: str) -> dict:
-    return MODES.get(usecase, {"icon": "chat", "label": usecase, "tagline": "", "starters": [], "caps": []})
+    return MODES.get(current_mode(usecase), {"icon": "chat", "label": usecase, "tagline": "", "starters": [], "caps": []})
 
 
 def hints(usecase: str) -> list:

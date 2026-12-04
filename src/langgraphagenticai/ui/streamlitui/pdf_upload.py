@@ -8,7 +8,7 @@ from src.langgraphagenticai.database import db_utils
 
 def index_uploaded_pdf(uploaded_file, usecase: str) -> bool:
     """
-    Index a PDF attached with the 📎 button of the chat box into the current
+    Index a PDF attached with the + button of the chat box into the current
     conversation (creating the conversation if needed). Returns True on success.
     """
     from src.langgraphagenticai.rag import pdf_rag_utils

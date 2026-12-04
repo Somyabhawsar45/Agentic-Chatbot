@@ -257,6 +257,16 @@ def typing_hints_css(hints: list, type_ms: int = 55, hold_ms: int = 1700, gap_ms
     )
 
 
+# Once a chat has started (even while its first answer is still being written), the message box
+# stops typing out suggestions.
+HINTS_OFF_CSS = (
+    "<style>"
+    '[data-testid="stChatInput"] div:has(> textarea:placeholder-shown)::after{content:none !important;animation:none !important;}'
+    '[data-testid="stChatInput"] textarea::placeholder{color:var(--text-3, #8b93a7) !important;}'
+    "</style>"
+)
+
+
 def _page_label(page) -> str:
     return f"p. {int(page)}" if str(page).isdigit() else "passage"
 
