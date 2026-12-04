@@ -150,3 +150,13 @@ def test_thinking_label_is_escaped():
     out = thinking_html('Searching the web for “<b>x</b>”…')
     assert "<b>" not in out and "&lt;b&gt;" in out
     assert "Thinking…" in thinking_html()
+
+
+def test_chat_box_placeholder_never_changes():
+    # a different placeholder makes Streamlit build a new chat box, which dropped the 2nd message
+    import pathlib
+    main = pathlib.Path("src/langgraphagenticai/main.py").read_text(encoding="utf-8")
+    assert main.count("st.chat_input(CHAT_BOX_PLACEHOLDER") == main.count("st.chat_input(") == 2
+    assert c.CHAT_BOX_PLACEHOLDER == "Message Netra…"
+    assert "research" in c.welcome_box_text("Deep Research")
+    assert "PDF" in c.welcome_box_text("Chat with PDF") and "+" in c.welcome_box_text("Basic Chatbot")

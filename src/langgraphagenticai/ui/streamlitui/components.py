@@ -226,6 +226,22 @@ def css_string(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
 
 
+# The message box's own placeholder NEVER changes. Streamlit treats a chat box with a different
+# placeholder as a new widget, so switching it after the first answer ("Ask anything…" ->
+# "Message Netra…") threw away the next message typed into the old box. The longer welcome text
+# is shown by typing_hints_css's overlay instead, which only appears on the welcome screen.
+CHAT_BOX_PLACEHOLDER = "Message Netra…"
+
+
+def welcome_box_text(usecase: str) -> str:
+    """What the empty message box says on a mode's welcome screen, once the example questions end."""
+    if usecase == "Deep Research":
+        return "Enter a topic to research, or use the mic…"
+    if usecase == "Chat with PDF":
+        return "Ask about your PDF, attach one with +, or use the mic…"
+    return "Ask anything, attach a PDF or image with +, or use the mic…"
+
+
 def typing_hints_css(hints: list, rest: str = "Ask anything…", type_ms: int = 55, hold_ms: int = 1700,
                      gap_ms: int = 350, max_hints: int = 3) -> str:
     """

@@ -3,6 +3,7 @@ import os
 import streamlit as st
 
 from src.langgraphagenticai.ui.streamlitui.loadui import LoadStreamlitUI
+from src.langgraphagenticai.ui.streamlitui.components import CHAT_BOX_PLACEHOLDER
 from src.langgraphagenticai.LLMS.groqllm import GroqLLM
 from src.langgraphagenticai.graph.graph_builder import GraphBuilder
 from src.langgraphagenticai.ui.streamlitui.display_result import DisplayResultStreamlit
@@ -152,15 +153,9 @@ def _run_chat(user_input: dict):
                      (vision.IMAGE_TYPES if usecase_now in IMAGE_USECASES else [])
         if file_types:
             # 📎 attach button and 🎙 mic inside the message box
-            if "pdf" not in file_types:
-                what = "an image"
-            elif usecase_now in IMAGE_USECASES:
-                what = "a PDF or image"
-            else:
-                what = "a PDF"
-            prompt = ("Message Netra…" if st.session_state.get("chat_history")
-                      else f"Ask anything, attach {what} with +, or use the mic…")
-            value = st.chat_input(prompt, accept_file=True,
+            # one fixed placeholder: changing it makes a new widget and loses the next message
+            # (the welcome screen shows its longer hint as an overlay, see welcome_box_text)
+            value = st.chat_input(CHAT_BOX_PLACEHOLDER, accept_file=True,
                                   file_type=file_types, accept_audio=True)
             files = list(getattr(value, "files", None) or []) if value is not None else []
             typed = (getattr(value, "text", None) or "").strip() if value is not None else ""
@@ -197,10 +192,7 @@ def _run_chat(user_input: dict):
                 except vision.VisionError as e:
                     st.warning(str(e))
         else:
-            placeholder = ("Message Netra…" if st.session_state.get("chat_history")
-                           else "Enter a topic to research, or use the mic…" if usecase_now == "Deep Research"
-                           else "Ask anything, or use the mic…")
-            value = st.chat_input(placeholder, accept_audio=True)
+            value = st.chat_input(CHAT_BOX_PLACEHOLDER, accept_audio=True)
         user_message = _message_from_input(value, user_input)
         if image is not None and not user_message:
             user_message = vision.DEFAULT_QUESTION   # a picture on its own: describe it
