@@ -434,8 +434,14 @@ class LoadStreamlitUI:
         in_chat = bool(st.session_state.chat_history or st.session_state.current_conversation_id)
         # only on the welcome screen does the empty message box type out example questions;
         # inside a chat it just says "Message Netra…" (suggestions there get in the way)
+        # The slot is always there, empty inside a chat. Streamlit matches page parts by their place:
+        # when it was only added on the welcome screen, everything below moved up one place after the
+        # first message, so the next question landed where the first answer had been and that answer's
+        # old Copy / Share row showed under it while the reply was written.
+        hints_slot = st.empty()
         if not in_chat:
-            st.markdown(typing_hints_css(hints(usecase), rest=welcome_box_text(usecase)), unsafe_allow_html=True)
+            hints_slot.markdown(typing_hints_css(hints(usecase), rest=welcome_box_text(usecase)),
+                                unsafe_allow_html=True)
 
         with st.container(key="topbar", horizontal=True, vertical_alignment="center", gap="small"):
             # left: the mode, only inside a chat (the welcome screen already says it in big letters)

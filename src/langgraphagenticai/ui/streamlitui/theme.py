@@ -408,19 +408,21 @@ div[class*="st-key-ai_msg_report"] h2{ border-bottom: 1px solid var(--border); p
     width:18px; height:18px; border-radius:50%; background: var(--accent-soft); color: var(--accent-2);
     font-size:10.5px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;
 }
-.cite-chip{ display:inline-block; }
-.cite-chip[open]{ flex-basis: 100%; }
-.cite-chip summary{
-    list-style:none; cursor:pointer; display:inline-flex; align-items:center; gap:5px;
+/* a chip is a label around a hidden checkbox; its quote opens below the whole row (rules at the end) */
+.cite-chip{ display:inline-block; margin: 0; cursor:pointer; -webkit-tap-highlight-color: transparent; }
+.cite-chip input{ display:none; }
+.cite-tag{
+    display:inline-flex; align-items:center; gap:5px; user-select:none;
     padding: 3px 11px 3px 8px; border-radius:999px; background: var(--accent-soft);
     border:1px solid rgba(79,142,247,.3); color:#cfe0ff; font-size:12px; font-weight:600; transition: all .15s ease;
 }
-.cite-chip summary::-webkit-details-marker{ display:none; }
-.cite-chip summary .material-symbols-outlined{ font-size:14px; }
-.cite-chip summary:hover{ border-color: var(--accent); }
-.cite-chip[open] summary{ background: var(--accent); color:#fff; border-color: var(--accent); }
+.cite-tag .material-symbols-outlined{ font-size:14px; }
+.cite-chip:hover .cite-tag{ border-color: var(--accent); }
+.cite-chip:has(input:checked) .cite-tag{ background: var(--accent); color:#fff; border-color: var(--accent); }
+.cite-pops{ display:none; flex-basis: 100%; flex-direction: column; gap: 8px; }
+.cite-row:has(input:checked) > .cite-pops{ display:flex; }
 .cite-pop{
-    margin-top: 8px; padding: 10px 14px; background: var(--bg-raised); border:1px solid var(--border-strong);
+    display: none; margin-top: 2px; padding: 10px 14px; background: var(--bg-raised); border:1px solid var(--border-strong);
     border-left: 3px solid var(--accent); border-radius: 10px; color: var(--text-2); font-size: 12.8px;
     line-height: 1.6; font-style: italic; max-width: 680px;
 }
@@ -974,8 +976,10 @@ div[class*="st-key-mode_chips"] button [data-testid="stIconMaterial"]{ font-size
 
 /* PDF page chips: the pages the answer cites first; the others it looked at are quieter */
 .cite-also-label{ margin-left: 8px; }
-.cite-chip.also summary{ background: transparent; border-color: var(--border-strong); color: var(--text-3); font-weight: 500; }
-.cite-chip.also summary .material-symbols-outlined{ color: var(--text-4); }
+.cite-chip.also .cite-tag{ background: transparent; border-color: var(--border-strong); color: var(--text-3); font-weight: 500; }
+.cite-chip.also .cite-tag .material-symbols-outlined{ color: var(--text-4); }
+.cite-chip.also:has(input:checked) .cite-tag{ background: var(--accent); color:#fff; border-color: var(--accent); }
+.cite-chip.also:has(input:checked) .cite-tag .material-symbols-outlined{ color:#fff; }
 
 /* ---------- EVERY SCREEN SIZE ---------- */
 /* touch screens can't hover: keep the hover-only controls visible */
@@ -1237,6 +1241,20 @@ div[class*="st-key-useredit_"] button[kind="secondary"]{ background: transparent
     padding: 3px 9px 3px 6px; margin-bottom: 6px; }
 .bubble-file .material-symbols-outlined{ font-size: 15px; color: var(--accent-2); }
 
+/* phones: notes like "Sample report loaded" sit just above the message box, not over the top bar */
+@media (max-width: 640px){
+    .stToastContainer{ top: auto !important; bottom: 92px !important; left: 12px !important; right: 12px !important; }
+}
+
+/* Regenerate on an answer that is no longer the newest: kept in place (switched off) but not shown */
+div[class*="st-key-regen_"]:has(button:disabled){ display: none !important; }
+/* ...and as soon as a newer turn starts below it (the old row is not redrawn until the next run) */
+.stMain [data-testid="stLayoutWrapper"]:has(> div[class*="st-key-turn_"]):has(~ [data-testid="stLayoutWrapper"] > div[class*="st-key-turn_"]) div[class*="st-key-regen_"]{ display: none !important; }
+
+/* an answer's extras row (trace, sources, page chips) takes no room when it is empty */
+.stMain [data-testid="stLayoutWrapper"]:has(> div[class*="st-key-turnextra_"]:empty),
+div[class*="st-key-turnextra_"]:empty{ display: none; }
+
 /* respect "reduce motion" settings */
 @media (prefers-reduced-motion: reduce){
     *, *::before, *::after{ animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -1257,4 +1275,10 @@ def minify_css(markup: str) -> str:
     return markup.replace(";}", "}").strip()
 
 
-CSS = minify_css(CSS)
+def _cite_quote_rules(n: int = 24) -> str:
+    """Quote N under a row of page chips shows while chip N is ticked (see components.citation_chips_html)."""
+    return "".join(f".cite-row:has(> label:nth-of-type({i}) input:checked) > .cite-pops > .cite-pop:nth-child({i})"
+                   "{display:block}" for i in range(1, n + 1))
+
+
+CSS = minify_css(CSS.replace("</style>", _cite_quote_rules() + "\n</style>"))
