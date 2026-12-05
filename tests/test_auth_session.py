@@ -104,3 +104,5 @@ def test_the_token_is_kept_in_the_cookie_and_local_storage():
     js = auth_session._SAVED_LOGIN_JS
     assert "localStorage.getItem" in js and 'setTriggerValue("token"' in js and "netra-opening" in js
     assert r"(?:^|;\s*)netra_session=" in js
+    # the cover waits for the app (the live server starts the signing-in run a moment late)
+    assert "stSidebar" in js and "idleSince" in js
