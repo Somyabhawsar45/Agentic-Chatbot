@@ -84,7 +84,7 @@ def restore_from_cookie() -> bool:
 # in, the eye covers the sign-in page, so a returning user never sees it flash.
 _SAVED_LOGIN_JS = """
 export default function(component) {
-  const { setTriggerValue } = component;
+  const { setTriggerValue, data } = component;
   if (window.__netraSavedLogin) return;
   window.__netraSavedLogin = true;
   let token = null;
@@ -95,6 +95,10 @@ export default function(component) {
   const doc = document;
   const cover = doc.createElement("div");
   cover.className = "netra-opening";
+  const logo = doc.createElement("span");
+  logo.className = "netra-cover-logo";
+  const src = data && typeof data.logo === "string" && data.logo.indexOf("data:image/") === 0 ? data.logo : null;
+  if (src) { const img = doc.createElement("img"); img.alt = "Netra"; img.src = src; logo.appendChild(img); cover.appendChild(logo); }
   const text = doc.createElement("div");
   text.className = "netra-opening-text";
   text.textContent = "Signing you in…";
@@ -112,10 +116,6 @@ export default function(component) {
   // The first run (the sign-in page) ending is not the signal: on the live server the second run,
   // the one that signs in, starts a moment later.
   function tick() {
-    if (!cover.querySelector(".netra-eye")) {
-      const eye = doc.querySelector(".auth-hero .netra-eye, .netra-eye");
-      if (eye) cover.insertBefore(eye.cloneNode(true), text);
-    }
     const app = doc.querySelector('[data-testid="stApp"]');
     const s = app && app.getAttribute("data-test-script-state");
     const now = Date.now();
@@ -151,7 +151,9 @@ def restore_from_browser() -> bool:
     True if signed in. A token that no longer works is cleared from the browser.
     """
     try:
-        result = _saved_login_component()(key="netra_saved_login", on_token_change=lambda: None)
+        from src.langgraphagenticai.ui.streamlitui.brand import logo_data_uri
+        result = _saved_login_component()(key="netra_saved_login", data={"logo": logo_data_uri(160)},
+                                          on_token_change=lambda: None)
     except Exception:
         return False
     token = getattr(result, "token", None)

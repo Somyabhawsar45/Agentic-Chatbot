@@ -56,8 +56,12 @@ function state(){ var a = doc.querySelector('[data-testid="stApp"]'); return a &
 function show(){
   if (cover) return;
   cover = doc.createElement('div'); cover.className = 'netra-opening';
-  var eye = doc.querySelector('.auth-hero .netra-eye');
-  if (eye) cover.appendChild(eye.cloneNode(true));
+  var pic = doc.querySelector('.auth-hero .netra-eye img');
+  if (pic) {
+    var logo = doc.createElement('span'); logo.className = 'netra-cover-logo';
+    var img = doc.createElement('img'); img.alt = 'Netra'; img.src = pic.src;
+    logo.appendChild(img); cover.appendChild(logo);
+  }
   var t = doc.createElement('div'); t.className = 'netra-opening-text'; t.textContent = 'Opening Netra…';
   cover.appendChild(t);
   doc.body.appendChild(cover);
@@ -98,6 +102,11 @@ CSS = """
 .netra-opening{ position: fixed; inset: 0; z-index: 1000000; background: var(--bg); display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 16px; animation: ntOpenIn .12s ease both; }
 .netra-opening.out{ opacity: 0; transition: opacity .18s ease; }
+/* the icon on those screens looks like the app icon: a black rounded square with a bright blue eye
+   (a small copy of the sign-in logo looked pale) */
+.netra-cover-logo{ width: 76px; height: 76px; border-radius: 22px; overflow: hidden; display: block; background: #000;
+    border: 1px solid #24242a; box-shadow: 0 0 34px rgba(79,142,247,.22); }
+.netra-cover-logo img{ width: 100%; height: 100%; display: block; }
 .netra-opening-text{ color: var(--text-3); font-size: 14px; font-weight: 500; animation: ntOpenPulse 1.4s ease-in-out infinite; }
 @keyframes ntOpenIn{ from{ opacity: 0; } to{ opacity: 1; } }
 @keyframes ntOpenPulse{ 0%, 100%{ opacity: .55; } 50%{ opacity: 1; } }
