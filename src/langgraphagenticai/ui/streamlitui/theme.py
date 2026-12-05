@@ -1097,6 +1097,41 @@ html.netra-sending .stMain :is([data-testid="stElementContainer"]:has(.hero), [c
 .stMain button, [data-testid="stSidebar"] button, [data-testid="stBottom"] button{ transition: transform .08s ease, background-color .15s ease, border-color .15s ease; }
 .stMain button:active, [data-testid="stSidebar"] button:active, [data-testid="stBottom"] button:active{ transform: scale(.97) !important; }
 
+/* Instant views (live_feel_js): a mode, New chat or an old chat shows the moment it's tapped. The
+   hidden copies of each mode's welcome never show; while a stand-in is up, the real page (except the
+   top bar) waits behind it until the server has drawn the new one. */
+.stMain [data-testid="stElementContainer"]:has(.nt-views){ display: none !important; }
+html.netra-switching [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > *:not(:has([class*="st-key-topbar"])){ display: none !important; }
+.netra-view > div{ display: flex; flex-direction: column; gap: 1rem; }
+.netra-view [data-testid="stMarkdownContainer"]{ display: flow-root; }   /* margins settle as in a real element box */
+.netra-view button{ pointer-events: none; }
+/* the mode you tapped lights up at once in the sidebar */
+html.netra-switching section[data-testid="stSidebar"] div[class*="st-key-navitem_"]:not(.nt-nav-on) button{
+    background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+html.netra-switching section[data-testid="stSidebar"] div[class*="st-key-navitem_"]:not(.nt-nav-on) button :is(p, span){
+    color: var(--text-3) !important; font-weight: 500 !important; }
+html.netra-switching section[data-testid="stSidebar"] div[class*="st-key-navitem_"]:not(.nt-nav-on) button [data-testid="stIconMaterial"]{ color: var(--text-4) !important; }
+section[data-testid="stSidebar"] div.nt-nav-on[class*="st-key-navitem_"] button{
+    background: linear-gradient(135deg, var(--accent), #2a5bd7) !important; border-color: transparent !important;
+    box-shadow: 0 3px 10px rgba(42,91,215,.18) !important; }
+section[data-testid="stSidebar"] div.nt-nav-on[class*="st-key-navitem_"] button :is(p, span),
+section[data-testid="stSidebar"] div.nt-nav-on[class*="st-key-navitem_"] button [data-testid="stIconMaterial"]{
+    color: #ffffff !important; font-weight: 600 !important; }
+/* an old chat loading: a soft shimmer in the shape of a conversation */
+.nt-skel{ display: flex; flex-direction: column; gap: 16px; padding-top: 20px; }
+.nt-skel .sk-user{ align-self: flex-end; width: 58%; height: 40px; border-radius: 18px 18px 6px 18px; }
+.nt-skel .sk-user.short{ width: 38%; }
+.nt-skel .sk-ai{ display: flex; flex-direction: column; gap: 10px; padding-left: 38px; }
+.nt-skel .sk-ai i{ display: block; height: 12px; border-radius: 6px; width: 92%; }
+.nt-skel .sk-ai i.s{ width: 56%; }
+.nt-skel .sk-user, .nt-skel .sk-ai i{
+    background: linear-gradient(90deg, #15161b 0%, #23252e 50%, #15161b 100%); background-size: 200% 100%;
+    animation: skShimmer 1.2s linear infinite; }
+@keyframes skShimmer{ from{ background-position: 200% 0; } to{ background-position: -200% 0; } }
+/* sources, page chips and the Copy / Regenerate row ease in when an answer is done */
+.src-row, .cite-row, div[class*="st-key-msgactions_"]{ animation: ntEaseIn .35s ease both; }
+@keyframes ntEaseIn{ from{ opacity: 0; transform: translateY(4px); } to{ opacity: 1; transform: none; } }
+
 /* Phones: the welcome screen fits above the message box with no scrolling */
 @media (max-width: 640px){
     .block-container{ padding-top: 3.1rem !important; padding-bottom: 8px !important; }
