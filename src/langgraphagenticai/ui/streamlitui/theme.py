@@ -795,7 +795,8 @@ div[class*="st-key-acctgear"] [data-testid="stPopoverButton"]:hover [data-testid
 .src-stack .fav{ width: 24px; height: 24px; margin-left: -7px; border: 2px solid var(--bg); box-sizing: content-box; }
 .src-count{ font-size: 12px; font-weight: 600; color: var(--accent-2); margin: 0 6px 0 4px; }
 /* older answers show their 👍 / Copy / Share row only while you hover them; the newest always does */
-div[class*="st-key-turn_"]:not([class*="st-key-turn_last"]) div[class*="st-key-msgactions_"]{ opacity: 0; }
+div[class*="st-key-turn_"]:not(:has(.turn-latest)) div[class*="st-key-msgactions_"]{ opacity: 0; }
+div[data-testid="stElementContainer"]:has(.turn-mark){ display: none; }
 div[class*="st-key-turn_"]:hover div[class*="st-key-msgactions_"],
 div[class*="st-key-msgactions_"]:focus-within{ opacity: 1 !important; }
 
@@ -1071,6 +1072,16 @@ section[data-testid="stSidebar"] .hist-group{ margin-top: 8px; }
     div[class*="st-key-mode_chips"]::-webkit-scrollbar{ display: none; }
     div[class*="st-key-mode_chips"] > div{ flex: 0 0 auto !important; scroll-snap-align: start; }
     div[class*="st-key-mode_chips"] button{ white-space: nowrap; }
+    /* a little tighter, so all three chips fit (centred) on a 375px phone instead of the last one
+       looking chopped off; narrower phones still scroll */
+    html body div[class*="st-key-mode_chips"]{
+        gap: 5px !important; padding: 0 8px !important; justify-content: safe center !important;
+        -webkit-mask: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 8px), transparent);
+                mask: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 8px), transparent);
+    }
+    html body div[class*="st-key-mode_chips"] button{ padding: 3px 8px !important; }
+    html body div[class*="st-key-mode_chips"] button p{ font-size: 11.5px !important; }
+    html body div[class*="st-key-mode_chips"] button [data-testid="stIconMaterial"]{ font-size: 14px !important; }
     /* starter cards: one line each, close together */
     .stMain [data-testid="stHorizontalBlock"]:has(div[class*="st-key-starter_"]),
     .stMain [data-testid="stColumn"]:has(div[class*="st-key-starter_"]) [data-testid="stVerticalBlock"]{ gap: 7px !important; }

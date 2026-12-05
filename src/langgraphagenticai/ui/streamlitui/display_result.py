@@ -180,7 +180,7 @@ def stream_graph_answer(
         placeholder = st.empty()
         render_thinking(placeholder, status)
     # the trace sits UNDER the answer (a small "✓ 3 steps · 2.5s" line next to the actions)
-    trace = st.status("Thinking…", expanded=False) if show_trace else None
+    trace = st.status("Agent trace", expanded=False) if show_trace else None
     trace_box = trace.empty() if trace is not None else None
     stop = _show_stop_button()
 
@@ -221,7 +221,8 @@ def stream_graph_answer(
                 if trace is not None:
                     trace_lines.extend(describe_step(node, node_output, now - last_step))
                     trace_box.markdown(timeline_html(trace_lines), unsafe_allow_html=True)
-                    trace.update(label=f"Working… ({node})")
+                    # the status line above already says what is happening in plain words
+                    trace.update(label=f"Agent trace · {step_count} step{'' if step_count == 1 else 's'}…")
                 last_step = now
 
                 pdf_citations.extend(node_output.get("citations") or [])     # Chat with PDF node
@@ -275,7 +276,8 @@ def stream_graph_answer(
             trace.update(label=f"Plan ready · {elapsed:.1f}s · waiting for your approval", state="complete")
         else:
             used = f" · used {', '.join(dict.fromkeys(tools_used))}" if tools_used else " · no tools needed"
-            trace.update(label=f"Agent trace · {step_count} steps · {elapsed:.1f}s{used}",
+            steps = f"{step_count} step{'' if step_count == 1 else 's'}"
+            trace.update(label=f"Agent trace · {steps} · {elapsed:.1f}s{used}",
                          state="complete", expanded=False)
 
     if not answer:
@@ -366,6 +368,9 @@ def _rewind(conversation_id: int, index: int, text: str, usecase: str):
 def _regenerate(conversation_id: int, answer_index: int, usecase: str):
     history = st.session_state.chat_history
     question_index = answer_index - 1
+    # only the newest answer can be written again (an older button can linger until the page refreshes)
+    if answer_index != len(history) - 1:
+        return
     if not 0 <= question_index < len(history) or history[question_index][0] != "user":
         return
     question, _ = vision.split_image_note(history[question_index][1])
@@ -507,7 +512,10 @@ class DisplayResultStreamlit:
         # one wrapper per answer, so its action toolbar can show up when you hover the answer
         # (while a new answer is being written below, this one is no longer the latest)
         latest = index == len(st.session_state.chat_history) - 1 and not self.user_message
-        with st.container(key=f"turn_{'last_' if latest else ''}{index}"):
+        # the key stays the same whether or not this is the newest answer: renaming it when a new
+        # message is sent made Streamlit rebuild the answer, and on the slower live server its old
+        # Copy / Share row lingered under the new answer while that was being written
+        with st.container(key=f"turn_{index}"):
             with st.container(key=f"ai_msg_{'report_' if is_report else ''}{index}"):
                 st.markdown(AI_HEAD, unsafe_allow_html=True)
                 if is_report:
@@ -516,6 +524,9 @@ class DisplayResultStreamlit:
             if sources:
                 render_sources(sources)
             self._render_actions(content, index)
+            # last, so nothing above it moves; the CSS shows the newest answer's actions all the time
+            st.markdown(f'<span class="turn-mark{" turn-latest" if latest else ""}"></span>',
+                        unsafe_allow_html=True)
 
     def _render_actions(self, content: str, index: int):
         cid = st.session_state.current_conversation_id
