@@ -44,6 +44,50 @@ def thinking_html(label: str = "Thinking…") -> str:
             f'<span class="thinking-label">{html.escape(label)}</span></div></div>')
 
 
+PDF_HINT = '<div class="hero-hint">Upload a PDF with the <b>+</b> in the message box below, or try a sample.</div>'
+
+
+def welcome_hero_html(usecase: str, first_name: str, hint: str = "", eye: str = None) -> str:
+    """The welcome screen's heading block for a mode. `first_name` is already HTML-escaped."""
+    info = mode(usecase)
+    if usecase == "Basic Chatbot":   # the greeting types itself out; its second half is blue
+        title = typed_html(f"Hi {html.unescape(first_name)}, ", "what can I help with?")
+    else:
+        title = info["label"]
+    caps = "".join(
+        f'<span class="cap"><span class="material-symbols-outlined">{icon}</span>{html.escape(text)}</span>'
+        for icon, text in info.get("caps", [])
+    )
+    # Chat greets you with the living eye; other modes show their own icon
+    if usecase == "Basic Chatbot":
+        badge = f'<div class="hero-badge hero-eye">{eye_html(58) if eye is None else eye}</div>'
+    else:
+        badge = f'<div class="hero-badge"><span class="material-symbols-outlined">{info["icon"]}</span></div>'
+    # Built on ONE line on purpose: in Markdown, an indented line after a blank line
+    # (e.g. when `hint` is empty) becomes a code block and shows raw "</div>".
+    return ('<div class="hero">' + badge + f'<div class="hero-title">{title}</div>'
+            + f'<div class="hero-sub">{html.escape(info["tagline"])}</div>'
+            + (f'<div class="caps">{caps}</div>' if caps else "") + f'{hint}</div>')
+
+
+def _slug(usecase: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", usecase.lower()).strip("_")    # as loadui.slugify (nav keys)
+
+
+def instant_views_html(first_name: str, current: str) -> str:
+    """
+    Hidden copies of every mode's welcome heading (and which mode is open), so live_feel_js can
+    show a mode the moment it's tapped instead of after the server's reply. The eye's picture is
+    left out (copied from the page in the browser) to keep this small on every rerun.
+    """
+    eye = re.sub(r'src="data:[^"]*"', 'src=""', eye_html(58))
+    heroes = "".join(
+        f'<div class="nt-pv nt-pv-{_slug(u)}">'
+        + welcome_hero_html(u, first_name, PDF_HINT if u == "Chat with PDF" else "", eye=eye) + '</div>'
+        for u in NAV_ORDER)
+    return f'<div class="nt-views"><span class="nt-cur nt-cur-{_slug(current)}"></span>{heroes}</div>'
+
+
 def live_feel_js() -> str:
     """
     Runs in the browser, so it doesn't wait on the server (which is a long way from most visitors):
@@ -59,8 +103,17 @@ def live_feel_js() -> str:
     # the eye's picture is copied from the page in the browser instead of being sent with every rerun
     ghost_ai = re.sub(r'src="data:[^"]*"', 'src=""', thinking_html())
     return ('<span class="pop-mark"></span><script>(function(){\n'
-            # "<" escaped: tags inside a script made Streamlit's sanitizer drop the whole script
-            'var GHOST_AI = ' + json.dumps(ghost_ai).replace("<", "\\u003c").replace(">", "\\u003e") + ';\n' + _LIVE_FEEL_BODY + '\n})();</script>')
+            'var GHOST_AI = ' + _js(ghost_ai) + ';\n'
+            'var MODES = ' + _js({_slug(u): {"label": mode(u)["label"], "icon": mode(u)["icon"],
+                                            "starters": [list(x) for x in mode(u).get("starters", [])]}
+                                 for u in NAV_ORDER}) + ';\n'
+            'var ORDER = ' + _js([_slug(u) for u in NAV_ORDER]) + ';\n'
+            + _LIVE_FEEL_BODY + _INSTANT_VIEWS_BODY + '\n})();</script>')
+
+
+def _js(value) -> str:
+    # "<" escaped: tags inside a script made Streamlit's sanitizer drop the whole script
+    return json.dumps(value).replace("<", "\\u003c").replace(">", "\\u003e")
 
 
 _LIVE_FEEL_BODY = r"""
@@ -197,6 +250,157 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+"""
+
+
+_INSTANT_VIEWS_BODY = r"""
+/* ---------- modes, New chat and old chats open at once ---------- */
+var view = null, viewInfo = null, tpl = {}, lastSnap = 0;
+function mainBlock(){ return doc.querySelector('[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"]'); }
+function topOf(el){
+  var main = mainBlock();
+  while (el && el.parentElement && el.parentElement !== main) el = el.parentElement;
+  return el && el.parentElement === main ? el : null;
+}
+function snapTemplates(){
+  // copies of the real starter cards and mode chips, so a stand-in looks exactly like the real page
+  var s = doc.querySelector('.stMain [class*="st-key-starter_0"]');
+  if (s && !isStale(s) && !s.closest('.netra-view')) { var b = topOf(s); if (b) tpl.starters = b.cloneNode(true); }
+  var c = doc.querySelector('.stMain [class*="st-key-mode_chips"]');
+  if (c && !isStale(c) && !c.closest('.netra-view')) { var t = topOf(c); if (t) tpl.chips = t.cloneNode(true); }
+}
+function currentMode(){
+  var m = doc.querySelector('.nt-cur'), k = m && (m.className.match(/nt-cur-(\w+)/) || [])[1];
+  return k || null;
+}
+function onWelcome(){ var h = doc.querySelector('.stMain .hero'); return !!(h && !isStale(h) && !h.closest('.netra-view, .nt-views')); }
+function fillEye(el){
+  var img = el.querySelector('.hero-eye img');
+  if (!img) return;
+  var src = doc.querySelector('.stMain .netra-eye img[src^="data:"], [data-testid="stSidebar"] img');
+  if (src) img.src = src.src; else img.remove();
+}
+function setButton(el, icon, text){
+  var i = el.querySelector('[data-testid="stIconMaterial"]'), p = el.querySelector('p');
+  if (i) i.textContent = icon;
+  if (p) p.textContent = text;
+}
+function inert(el){
+  el.querySelectorAll('button').forEach(function(b){ b.tabIndex = -1; });
+  el.setAttribute('aria-hidden', 'true');
+}
+function welcomeView(slug){
+  var src = doc.querySelector('.nt-pv-' + slug + ' .hero');
+  if (!src) return null;
+  var box = doc.createElement('div');
+  var hero = src.cloneNode(true); fillEye(hero);
+  var md = doc.createElement('div'); md.setAttribute('data-testid', 'stMarkdownContainer'); md.appendChild(hero);
+  var realMd = doc.querySelector('.stMain [data-testid="stMarkdownContainer"]');   // Streamlit's own text styling
+  if (realMd) md.className = realMd.className;
+  box.appendChild(md);
+  var meta = MODES[slug] || {};
+  if (tpl.chips){
+    var chips = tpl.chips.cloneNode(true), others = ORDER.filter(function(m){ return m !== slug; });
+    chips.querySelectorAll('[class*="st-key-modechip_"]').forEach(function(c, i){
+      var m = MODES[others[i]]; if (m) setButton(c, m.icon, m.label); else c.remove();
+    });
+    box.appendChild(chips);
+  }
+  if (tpl.starters && slug !== 'chat_with_pdf' && meta.starters && meta.starters.length){
+    var st = tpl.starters.cloneNode(true);
+    for (var i = 0; i < 8; i++){
+      var card = st.querySelector('[class*="st-key-starter_' + i + '"]');
+      if (!card) continue;
+      var item = meta.starters[i];
+      if (item) setButton(card, item[0], item[1]); else card.remove();
+    }
+    box.appendChild(st);
+  }
+  return box;
+}
+function skeletonView(){
+  var box = doc.createElement('div');
+  box.className = 'nt-skel';
+  [['sk-user', 0], ['sk-ai', 3], ['sk-user short', 0], ['sk-ai', 2]].forEach(function(part){
+    var d = doc.createElement('div'); d.className = part[0];
+    for (var i = 0; i < part[1]; i++){ var l = doc.createElement('i'); if (i === part[1] - 1) l.className = 's'; d.appendChild(l); }
+    box.appendChild(d);
+  });
+  return box;
+}
+function removeView(){
+  if (view) view.remove();
+  view = null; viewInfo = null; root.classList.remove('netra-switching');
+  doc.querySelectorAll('.nt-nav-on').forEach(function(n){ n.classList.remove('nt-nav-on'); });
+}
+function showView(content, navSlug){
+  var host = doc.querySelector('[data-testid="stMainBlockContainer"]');
+  if (!host || !content) return;
+  removeView(); removeGhost();
+  view = doc.createElement('div'); view.className = 'netra-view'; view.appendChild(content);
+  inert(view);
+  if (navSlug){
+    var nav = doc.querySelector('[data-testid="stSidebar"] [class*="st-key-navitem_' + navSlug + '"]');
+    if (nav) nav.classList.add('nt-nav-on');
+  }
+  // the stand-in starts exactly where the real page's content starts (under the invisible spacer rows)
+  var target = null, main = mainBlock();
+  if (main) for (var k = 0; k < main.children.length; k++){
+    var c = main.children[k], r = c.getBoundingClientRect();
+    if (r.height > 12 && !c.querySelector('[class*="st-key-topbar"]')) { target = r.top; break; }
+  }
+  viewInfo = {started: Date.now(), ran: false};
+  root.classList.add('netra-switching');
+  host.appendChild(view);
+  if (target !== null){
+    var shift = target - view.getBoundingClientRect().top;
+    if (Math.abs(shift) < 240) view.style.marginTop = shift + 'px';
+  }
+}
+function checkView(){
+  if (!view) return;
+  var state = scriptState(), age = Date.now() - viewInfo.started;
+  if (state && state !== 'notRunning') viewInfo.ran = true;
+  if ((viewInfo.ran && state === 'notRunning') || age > 10000 || (!viewInfo.ran && age > 4000)) removeView();
+}
+doc.addEventListener('click', function(e){
+  var t = e.target && e.target.closest ? e.target : null;
+  if (!t || e.button) return;
+  if (t.closest('.netra-view')) return;
+  try {
+    if (Date.now() - lastSnap > 300) { snapTemplates(); lastSnap = Date.now(); }
+    var cur = currentMode(), m;
+    var nav = t.closest('[class*="st-key-navitem_"] button');
+    if (nav){
+      m = (nav.closest('[class*="st-key-navitem_"]').className.match(/st-key-navitem_(\w+)/) || [])[1];
+      if (m && m !== cur) showView(welcomeView(m), m);
+      return;
+    }
+    var chip = t.closest('[class*="st-key-modechip_"] button');
+    if (chip){
+      m = ((chip.closest('[class*="st-key-modechip_"]').className.match(/st-key-modechip_(\w+)/) || [])[1] || '').toLowerCase();
+      if (m && m !== cur) showView(welcomeView(m), m);
+      return;
+    }
+    if (t.closest('[class*="st-key-newchat_wrap"] button')){
+      if (cur && !onWelcome()) showView(welcomeView(cur));
+      return;
+    }
+    var convo = t.closest('[class*="st-key-convo_"] button');
+    if (convo){
+      if (!convo.closest('[class*="st-key-histitem_on_"]')) showView(skeletonView());
+      return;
+    }
+    var starter = t.closest('.stMain [class*="st-key-starter_btn_"] button');
+    if (starter){
+      var p = starter.querySelector('p');
+      if (p) showGhost(p.textContent);
+    }
+  } catch (x) {}
+}, true);
+(function watch(){ try { checkView(); } catch (e) {} requestAnimationFrame(watch); })();
+// frames pause in a background tab: a timer makes sure a stand-in never outstays the real page
+setInterval(function(){ try { checkView(); checkGhost(); } catch (e) {} }, 150);
 """
 
 
@@ -863,14 +1067,6 @@ class DisplayResultStreamlit:
         user = st.session_state.get("authenticated_user") or {}
         first_name = html.escape(((user.get("name") or user.get("username") or "").split() or ["there"])[0])
 
-        if self.usecase == "Basic Chatbot":
-            title = f"Hi {first_name}, what can I help with?"
-        else:
-            title = info["label"]
-
-        if self.usecase == "Basic Chatbot":   # the greeting types itself out; its second half is blue
-            title = typed_html(f"Hi {html.unescape(first_name)}, ", "what can I help with?")
-
         # the sample PDF lives in Ask Your Docs only (the Chat page stays clean)
         pdf_mode = self.usecase == "Chat with PDF"
         hint = ""
@@ -885,29 +1081,8 @@ class DisplayResultStreamlit:
         elif pdf_mode and has_doc:
             hint = '<div class="hero-hint">Your document is ready. Ask anything about it below.</div>'
         elif pdf_mode:
-            hint = '<div class="hero-hint">Upload a PDF with the <b>+</b> in the message box below, or try a sample.</div>'
-        caps = "".join(
-            f'<span class="cap"><span class="material-symbols-outlined">{icon}</span>{html.escape(text)}</span>'
-            for icon, text in info.get("caps", [])
-        )
-
-        # Chat greets you with the living eye; other modes show their own icon
-        eye = eye_html(58) if self.usecase == "Basic Chatbot" else ""
-        badge = (f'<div class="hero-badge hero-eye">{eye}</div>' if eye
-                 else f'<div class="hero-badge"><span class="material-symbols-outlined">{info["icon"]}</span></div>')
-
-        # Built on ONE line on purpose: in Markdown, an indented line after a blank line
-        # (e.g. when `hint` is empty) becomes a code block and shows raw "</div>".
-        st.markdown(
-            '<div class="hero">'
-            + badge
-            + f'<div class="hero-title">{title}</div>'
-            + f'<div class="hero-sub">{html.escape(info["tagline"])}</div>'
-            + (f'<div class="caps">{caps}</div>' if caps else "")
-            + f'{hint}'
-            '</div>',
-            unsafe_allow_html=True,
-        )
+            hint = PDF_HINT
+        st.markdown(welcome_hero_html(self.usecase, first_name, hint), unsafe_allow_html=True)
 
         # no PDF at hand? one click loads a sample report, then the cards ask about it
         if pdf_mode and not sample_open and sample_doc.sample_available():

@@ -171,5 +171,14 @@ def test_live_feel_script_survives_streamlit():
     assert out.count("<script>") == 1 == out.count("</script>")         # only one script per st.html runs
     script = re.search(r"<script>(.*)</script>", out, re.S).group(1)
     assert "<div" not in script and "<span" not in script                # tags in a script got it dropped
-    assert "data:image" not in out and len(out) < 12_000                  # no picture re-sent on every rerun
+    assert "data:image" not in out and len(out) < 20_000                  # no picture re-sent on every rerun
     assert "CSS.highlights" in script and "stChatInputSubmitButton" in script
+
+
+def test_instant_views_have_every_mode_and_stay_small():
+    from src.langgraphagenticai.ui.streamlitui.display_result import instant_views_html, welcome_hero_html
+    out = instant_views_html("Asha", "Deep Research")
+    for slug in ("basic_chatbot", "chatbot_with_web", "chat_with_pdf", "deep_research"):
+        assert f"nt-pv-{slug}" in out
+    assert "nt-cur-deep_research" in out and "data:image" not in out and len(out) < 8_000
+    assert "Deep Research" in welcome_hero_html("Deep Research", "Asha") and "hero-eye" in welcome_hero_html("Basic Chatbot", "Asha")

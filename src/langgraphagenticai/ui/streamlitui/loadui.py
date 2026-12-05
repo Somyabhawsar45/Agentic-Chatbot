@@ -234,6 +234,7 @@ class LoadStreamlitUI:
         st.html(PHONE_SIDEBAR_JS, unsafe_allow_javascript=True)
         st.html(FONT_READY_JS, unsafe_allow_javascript=True)
         st.html(live_feel_js(), unsafe_allow_javascript=True)
+        st.markdown(self._instant_views(), unsafe_allow_html=True)
 
         if st.session_state.get("pending_toast"):
             st.toast(st.session_state.pending_toast)
@@ -277,6 +278,15 @@ class LoadStreamlitUI:
             <div class="sidebar-logo-tagline">See beyond.</div></div>"""),
             unsafe_allow_html=True,
         )
+
+    @staticmethod
+    def _instant_views() -> str:
+        """Hidden copies of each mode's welcome, for live_feel_js to show the moment a mode is tapped."""
+        from src.langgraphagenticai.ui.streamlitui.display_result import instant_views_html
+        user = st.session_state.get("authenticated_user") or {}
+        first_name = html.escape(((user.get("name") or user.get("username") or "").split() or ["there"])[0])
+        current = current_mode(st.session_state.get("selected_usecase_value") or NAV_ORDER[0])
+        return instant_views_html(first_name, current if current in NAV_ORDER else NAV_ORDER[0])
 
     def _render_new_chat(self):
         with st.container(key="newchat_wrap"):
