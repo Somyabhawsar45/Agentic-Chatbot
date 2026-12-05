@@ -45,8 +45,49 @@ try { check(); } catch (e) { ready(); }
 setTimeout(ready, 6000);
 })();</script>"""
 
+# "Try it now" on the sign-in page: the guest account is made and the whole app drawn in one run (about two
+# seconds on the live server), and the page sat empty meanwhile. The Netra eye shows at once instead, until
+# the app is there (or the run ends with a message, e.g. the guest limit).
+GUEST_OPENING_JS = """<span class="pop-mark"></span><script>(function(){
+if (window.__netraOpening) return; window.__netraOpening = true;
+var doc = document, cover = null, info = null;
+function state(){ var a = doc.querySelector('[data-testid="stApp"]'); return a && a.getAttribute('data-test-script-state'); }
+function show(){
+  if (cover) return;
+  cover = doc.createElement('div'); cover.className = 'netra-opening';
+  var eye = doc.querySelector('.auth-hero .netra-eye');
+  if (eye) cover.appendChild(eye.cloneNode(true));
+  var t = doc.createElement('div'); t.className = 'netra-opening-text'; t.textContent = 'Opening Netra…';
+  cover.appendChild(t);
+  doc.body.appendChild(cover);
+  info = {start: Date.now(), ran: false};
+}
+function hide(){
+  var c = cover; cover = null;
+  if (!c) return;
+  c.classList.add('out'); setTimeout(function(){ c.remove(); }, 180);
+}
+doc.addEventListener('click', function(e){
+  var b = e.target && e.target.closest ? e.target.closest('[class*="st-key-guest_btn"] button') : null;
+  if (b && !e.button) show();
+}, true);
+setInterval(function(){
+  if (!cover) return;
+  var s = state(), age = Date.now() - info.start;
+  if (s === 'running') info.ran = true;
+  if ((info.ran && s === 'notRunning') || age > 15000 || (!info.ran && age > 5000)) hide();
+}, 100);
+})();</script>"""
+
 CSS = """
 <style>
+/* "Try it now": the eye shows at once while the app opens (GUEST_OPENING_JS) */
+.netra-opening{ position: fixed; inset: 0; z-index: 1000000; background: var(--bg); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 16px; animation: ntOpenIn .12s ease both; }
+.netra-opening.out{ opacity: 0; transition: opacity .18s ease; }
+.netra-opening-text{ color: var(--text-3); font-size: 14px; font-weight: 500; animation: ntOpenPulse 1.4s ease-in-out infinite; }
+@keyframes ntOpenIn{ from{ opacity: 0; } to{ opacity: 1; } }
+@keyframes ntOpenPulse{ 0%, 100%{ opacity: .55; } 50%{ opacity: 1; } }
 :root{
     --bg:#0a0a0a;
     --bg-raised:#0f0f10;
@@ -1290,6 +1331,8 @@ div[class*="st-key-stopgen"] button:hover{ border-color: var(--accent) !importan
 /* your messages: an Edit button under the bubble, shown on hover (always on touch screens) */
 div[class*="st-key-usermsg_"]{ gap: 0 !important; }
 div[class*="st-key-usermsg_"] .msg-user{ margin-bottom: 2px; }
+/* the stand-in "thinking" card under a new question sits exactly where the answer card then appears */
+div.stVerticalBlock[class*="st-key-ai_msg_pending"]{ margin-top: 28px !important; }
 div[class*="st-key-useractions_"]{ opacity: 0; transition: opacity .15s ease; margin: -2px 0 6px 0; }
 div[class*="st-key-usermsg_"]:hover div[class*="st-key-useractions_"],
 div[class*="st-key-useractions_"]:focus-within{ opacity: 1; }

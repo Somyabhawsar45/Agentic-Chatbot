@@ -182,3 +182,27 @@ def test_instant_views_have_every_mode_and_stay_small():
         assert f"nt-pv-{slug}" in out
     assert "nt-cur-deep_research" in out and "data:image" not in out and len(out) < 8_000
     assert "Deep Research" in welcome_hero_html("Deep Research", "Asha") and "hero-eye" in welcome_hero_html("Basic Chatbot", "Asha")
+
+
+def test_guest_opening_script_survives_streamlit():
+    import re
+    from src.langgraphagenticai.ui.streamlitui.theme import CSS, GUEST_OPENING_JS
+    assert GUEST_OPENING_JS.count("<script>") == 1 == GUEST_OPENING_JS.count("</script>")
+    script = re.search(r"<script>(.*)</script>", GUEST_OPENING_JS, re.S).group(1)
+    assert "<div" not in script and "<span" not in script                # tags in a script got it dropped
+    assert "st-key-guest_btn" in script and ".netra-opening" in CSS
+
+
+def test_guest_setup_uses_a_cheap_hash():
+    # the guest's password is a random secret nobody knows; full-strength bcrypt only slowed "Try it now"
+    import pathlib
+    src = pathlib.Path("app.py").read_text(encoding="utf-8")
+    assert "gensalt(rounds=4)" in src and "GUEST_OPENING_JS" in src
+
+
+def test_new_question_gets_a_thinking_card_until_the_answer_card():
+    import pathlib
+    src = pathlib.Path("src/langgraphagenticai/ui/streamlitui/display_result.py").read_text(encoding="utf-8")
+    assert 'key="ai_msg_pending"' in src
+    # taken away when the answer card or job card shows, and whatever happens
+    assert src.count("self._clear_pending()") >= 3
