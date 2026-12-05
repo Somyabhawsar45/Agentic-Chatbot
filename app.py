@@ -136,7 +136,9 @@ def hero_html(eye: str) -> str:
 def start_guest_session():
     """'Try without an account': a throwaway guest user, signed in straight away.
     (Expired guests are removed by the hourly housekeeping in auth_session.)"""
-    unusable_hash = bcrypt.hashpw(secrets.token_bytes(24), bcrypt.gensalt()).decode()
+    # few rounds: it hashes a random secret nobody knows (guests can't sign in with a password anyway),
+    # and the full-strength default took about a third of a second on the live server
+    unusable_hash = bcrypt.hashpw(secrets.token_bytes(24), bcrypt.gensalt(rounds=4)).decode()
     guest = db_utils.create_guest_user(unusable_hash)
     st.session_state.authenticated_user = {"id": guest["id"], "username": guest["username"],
                                            "name": "Guest", "guest": True, "google": False}
@@ -167,7 +169,7 @@ def render_auth_gate():
         if auth_session.restore_from_cookie() or auth_session.sign_in_with_google_session():
             return True
 
-    from src.langgraphagenticai.ui.streamlitui.theme import CSS, FONT_READY_JS, FONTS
+    from src.langgraphagenticai.ui.streamlitui.theme import CSS, FONT_READY_JS, FONTS, GUEST_OPENING_JS
 
     from src.langgraphagenticai.ui.streamlitui.brand import eye_html, logo_image
 
@@ -176,6 +178,7 @@ def render_auth_gate():
                        layout="centered")
     st.markdown(FONTS + CSS, unsafe_allow_html=True)
     st.html(FONT_READY_JS, unsafe_allow_javascript=True)   # icons never show as words (link previews too)
+    st.html(GUEST_OPENING_JS, unsafe_allow_javascript=True)   # "Try it now" opens with the eye, not a blank page
 
     # Everything lives in one placeholder. On sign-in it is cleared and the app opens in this same
     # run (no st.rerun), so the sign-in page never lingers greyed-out behind the app while it loads.

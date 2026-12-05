@@ -908,6 +908,7 @@ class DisplayResultStreamlit:
         self._last_run_id = None
         self._job = None             # latest background job of this chat (Deep Research / AI News)
         self._job_started = False
+        self._pending = None         # the stand-in "thinking" card under a new question
 
         if "chat_history" not in st.session_state:
             st.session_state.chat_history = []
@@ -956,6 +957,7 @@ class DisplayResultStreamlit:
             head = st.container(key=f"turnhead_{index}")
             actions_slot, mark_slot = st.empty(), st.empty()
             st.session_state.answer_failed = False
+            self._clear_pending()
             with head:
                 answer = write(f"turnextra_{index}", extras)
             if not answer and st.session_state.pop("answer_failed", False):
@@ -966,6 +968,12 @@ class DisplayResultStreamlit:
                     self._render_actions(answer, saved)
                 mark_slot.markdown(turn_mark_html(latest=True), unsafe_allow_html=True)
         return answer
+
+    def _clear_pending(self):
+        """The real answer card is about to show: take the stand-in away."""
+        if self._pending is not None:
+            self._pending.empty()
+            self._pending = None
 
     def _give_back_question(self):
         """The answer failed with an error: the question isn't kept or counted, so sending it again
@@ -1176,10 +1184,13 @@ class DisplayResultStreamlit:
             "Deep Research": self._run_deep_research,
         }.get(self.usecase)
         if handler and self.graph is not None:   # graph is None when only showing saved history (no API key)
-            if self.image is not None and self.usecase in VISION_MODES:
-                self._run_vision()
-            else:
-                handler()
+            try:
+                if self.image is not None and self.usecase in VISION_MODES:
+                    self._run_vision()
+                else:
+                    handler()
+            finally:
+                self._clear_pending()
         if self.usecase in BACKGROUND_MODES and not self._job_started:
             self._render_job_state()
 
@@ -1235,6 +1246,13 @@ class DisplayResultStreamlit:
             return False
         with st.container(key=f"usermsg_{len(st.session_state.chat_history)}"):   # as _render_user draws it
             render_user_message(self.user_message)
+            # Netra "thinking" under the question while the chat is saved and the model gets ready (about
+            # a second on the live server); without it the page showed only the question meanwhile.
+            # Inside the question's box, so the page keeps the same layout as when the chat is redrawn.
+            self._pending = st.empty()
+            with self._pending.container(key="ai_msg_pending"):
+                st.markdown(AI_HEAD, unsafe_allow_html=True)
+                st.markdown(thinking_html(), unsafe_allow_html=True)
         self._ensure_conversation(self.user_message)
         self._persist("user", self.user_message)
         return True
@@ -1373,6 +1391,7 @@ class DisplayResultStreamlit:
         job = jobs.start(self.graph, inputs, self._run_config(base), st.session_state.current_conversation_id,
                          self.usecase, thread_id=thread_id, progress=progress, auto_approve=auto_approve)
         self._job, self._job_started = job, True
+        self._clear_pending()
         _live_job_view(job.id)
 
     def _busy(self) -> bool:
