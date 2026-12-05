@@ -101,7 +101,16 @@ export default function(component) {
   cover.appendChild(text);
   doc.body.appendChild(cover);
   const start = Date.now();
-  let ran = false;
+  let idleSince = null;
+  function saved() {
+    let left = document.cookie.indexOf("%(name)s=" + token) >= 0;
+    try { left = left || localStorage.getItem("%(name)s") === token; } catch (e) {}
+    return left;
+  }
+  // The cover stays until the app is drawn. It goes sooner only if the server turned the token down
+  // (it clears it), or the sign-in page sat idle for a while (the token never got through).
+  // The first run (the sign-in page) ending is not the signal: on the live server the second run,
+  // the one that signs in, starts a moment later.
   function tick() {
     if (!cover.querySelector(".netra-eye")) {
       const eye = doc.querySelector(".auth-hero .netra-eye, .netra-eye");
@@ -109,9 +118,12 @@ export default function(component) {
     }
     const app = doc.querySelector('[data-testid="stApp"]');
     const s = app && app.getAttribute("data-test-script-state");
-    if (s === "running") ran = true;
-    const age = Date.now() - start;
-    if ((ran && s === "notRunning" && age > 300) || age > 12000) {
+    const now = Date.now();
+    idleSince = s === "notRunning" ? (idleSince || now) : null;
+    const signedIn = s === "notRunning" && !!doc.querySelector('[data-testid="stSidebar"]');
+    const refused = s === "notRunning" && !saved();
+    const stuck = idleSince !== null && now - idleSince > 3000;
+    if (signedIn || refused || stuck || now - start > 15000) {
       clearInterval(timer);
       cover.classList.add("out");
       setTimeout(function () { cover.remove(); }, 180);
