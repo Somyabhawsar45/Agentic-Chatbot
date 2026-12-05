@@ -28,13 +28,14 @@ def get_cached_graph(usecase: str, groq_model: str, groq_api_key: str, tavily_ap
         "selected_llm": "Groq",
         "selected_groq_model": groq_model,
         "GROQ_API_KEY": groq_api_key,
+        "patient": usecase == "Deep Research",   # only long research runs wait out rate limits
     })
     model = llm_config.get_llm_model()
     writer = None
     if usecase == "Deep Research" and RESEARCH_WRITER_MODEL and RESEARCH_WRITER_MODEL != groq_model:
         # the report is written and reviewed by the bigger model (falls back to the chosen one on limits)
         from src.langgraphagenticai.LLMS.groqllm import build_llm
-        writer = build_llm(groq_api_key, RESEARCH_WRITER_MODEL)
+        writer = build_llm(groq_api_key, RESEARCH_WRITER_MODEL, patient=True)
     graph_builder = GraphBuilder(model, tavily_api_key=tavily_api_key or None, writer_model=writer)
     if usecase == "Chat with PDF":
         return graph_builder.setup_graph(usecase, conversation_id=conversation_id)
@@ -220,7 +221,7 @@ def _run_chat(user_input: dict, finish_sidebar=lambda: None):
         early.empty()
     if graph_or_none is None:
         return
-    usecase, graph, user_message = graph_or_none
+    usecase, graph, user_message, notice = graph_or_none
 
     # ---------------- RENDER OUTPUT ----------------
     DisplayResultStreamlit(
@@ -230,10 +231,16 @@ def _run_chat(user_input: dict, finish_sidebar=lambda: None):
         image=image if user_message else None,
         api_key=user_input.get("GROQ_API_KEY"),
     ).display_result_on_ui()
+    # A limit was reached: say so under the conversation, beside the message box where people are
+    # looking. Above the chat, a phone scrolled to the bottom never showed it and the question just vanished.
+    if notice:
+        st.warning(notice, icon=":material/hourglass_top:")
 
 
 def _setup_graph(user_input: dict, user_message):
-    """Checks keys and limits and gets the graph. Returns (usecase, graph, user_message) or None."""
+    """Checks keys and limits and gets the graph. Returns (usecase, graph, user_message, notice) or None;
+    notice is the limit message to show under the conversation (the message is then not sent)."""
+    notice = None
     # ---------------- MODEL & GRAPH SETUP ----------------
     try:
         usecase = user_input.get("selected_usecase")
@@ -256,7 +263,7 @@ def _setup_graph(user_input: dict, user_message):
 
         reason = limit_reached(user_input) if user_message else None
         if reason:
-            st.warning(limit_message(st.session_state.authenticated_user, reason))
+            notice = limit_message(st.session_state.authenticated_user, reason)
             user_message = None
 
         graph = get_cached_graph(
@@ -271,7 +278,7 @@ def _setup_graph(user_input: dict, user_message):
     except Exception as e:
         st.error(f"Setup failed: {e}")
         return None
-    return usecase, graph, user_message
+    return usecase, graph, user_message, notice
 
 
 # ---------------- STREAMLIT ENTRY ----------------

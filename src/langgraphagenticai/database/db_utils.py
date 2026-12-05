@@ -13,6 +13,7 @@ import os
 import secrets
 import sqlite3
 import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 
@@ -45,12 +46,19 @@ def _probe_postgres() -> None:
     """
     global _pg_error
     import psycopg
-    try:
-        with psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=8):
-            pass
-    except Exception as e:
-        first_line = str(e).strip().splitlines()[0] if str(e).strip() else type(e).__name__
-        _pg_error = f"{type(e).__name__}: {first_line}"
+    for attempt in range(3):
+        try:
+            with psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=8):
+                pass
+            return
+        except Exception as e:
+            first_line = str(e).strip().splitlines()[0] if str(e).strip() else type(e).__name__
+            # a network blip at start-up shouldn't leave the whole server on SQLite until a reboot;
+            # a wrong password is not retried (repeated bad logins trip Supabase's circuit breaker)
+            if "password" in first_line.lower() or "authentication" in first_line.lower() or attempt == 2:
+                _pg_error = f"{type(e).__name__}: {first_line}"
+                return
+            time.sleep(2)
 
 
 def _pool_size() -> int:
@@ -76,6 +84,10 @@ def get_pg_pool():
                 # autocommit + dict rows are required by langgraph's PostgresSaver;
                 # prepare_threshold=None keeps it working behind Supabase's pooler
                 kwargs={"autocommit": True, "prepare_threshold": None, "row_factory": dict_row},
+                # recycle connections before the pooler drops them as idle/old, so a visitor rarely
+                # gets a dead one (a dead one is retried once in _run anyway)
+                max_idle=300,
+                max_lifetime=1800,
                 open=True,
             )
         return _pg_pool
@@ -96,17 +108,27 @@ def get_connection():
 def _run(sql: str, params=(), fetch: str = None):
     """Execute one statement. fetch: None | 'one' | 'all'. Rows come back as dicts."""
     if use_postgres():
-        with get_pg_pool().connection() as conn:
-            cur = conn.execute(sql.replace("?", "%s"), params)
-            if fetch == "one":
-                row = cur.fetchone()
-                return dict(row) if row else None
-            if fetch == "all":
-                return [dict(r) for r in cur.fetchall()]
-            return None
+        import psycopg
+        try:
+            return _run_pg(sql, params, fetch)
+        except psycopg.OperationalError:
+            # a pooled connection the server had already closed (network blip, pooler restart):
+            # the pool throws it away, so one more try gets a fresh one instead of an error page
+            return _run_pg(sql, params, fetch)
 
     with get_connection() as conn:
         cur = conn.execute(sql, params)
+        if fetch == "one":
+            row = cur.fetchone()
+            return dict(row) if row else None
+        if fetch == "all":
+            return [dict(r) for r in cur.fetchall()]
+        return None
+
+
+def _run_pg(sql: str, params=(), fetch: str = None):
+    with get_pg_pool().connection() as conn:
+        cur = conn.execute(sql.replace("?", "%s"), params)
         if fetch == "one":
             row = cur.fetchone()
             return dict(row) if row else None
@@ -397,6 +419,20 @@ def hide_messages_from(conversation_id: int, keep: int):
         marks = ",".join("?" * len(ids))
         _run(f"UPDATE messages SET hidden = 1 WHERE id IN ({marks})", tuple(ids))
     _run("DELETE FROM feedback WHERE conversation_id = ? AND message_index >= ?", (conversation_id, keep))
+
+
+def drop_unanswered_question(conversation_id: int) -> bool:
+    """
+    An answer failed with an error (model busy, search down): remove the question it was for, so a
+    failure doesn't use up one of the free messages and the visitor can simply send it again.
+    Only the newest visible message, and only if it is the user's.
+    """
+    row = _run("SELECT id, role FROM messages WHERE conversation_id = ? AND hidden = 0 ORDER BY id DESC LIMIT 1",
+               (conversation_id,), fetch="one")
+    if not row or row["role"] != "user":
+        return False
+    _run("DELETE FROM messages WHERE id = ?", (row["id"],))
+    return True
 
 
 def delete_conversation(conversation_id: int):

@@ -37,13 +37,16 @@ class AINewsNode:
         if frequency not in TIME_RANGE_MAP:
             return {"news_data": [], "summary": "⚠️ Invalid timeframe selected."}
 
-        response = self.tavily.search(
-            query="Latest Artificial Intelligence (AI) news India and globally",
-            topic="news",
-            time_range=TIME_RANGE_MAP[frequency],
-            max_results=12,
-            days=DAYS_MAP[frequency],
-        )
+        try:
+            response = self.tavily.search(
+                query="Latest Artificial Intelligence (AI) news India and globally",
+                topic="news",
+                time_range=TIME_RANGE_MAP[frequency],
+                max_results=12,
+                days=DAYS_MAP[frequency],
+            )
+        except Exception:
+            return {"news_data": [], "summary": "⚠️ News search is unavailable right now. Please try again later."}
 
         return {"frequency": frequency, "news_data": response.get("results", [])}
 

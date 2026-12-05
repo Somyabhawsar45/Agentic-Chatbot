@@ -25,6 +25,26 @@ FONTS = """
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,400,0,0&display=block" />
 """
 
+# Browsers keep an icon font blank for only ~3 s; on a slow phone (and in the screenshot Streamlit
+# Cloud takes for link previews, which LinkedIn shows under a post) the icons then read
+# "travel_explore", "description", "hub". The CSS keeps each icon an empty 1-letter box until this
+# marks the font as loaded; after 6 s they show anyway (theme.py: .ms-ready). Use with st.html(...,
+# unsafe_allow_javascript=True); the pop-mark span hides the element's own box.
+FONT_READY_JS = """<span class="pop-mark"></span><script>(function(){
+if (window.__netraIcons) return; window.__netraIcons = true;
+var root = document.documentElement, start = Date.now();
+function ready(){ root.classList.add('ms-ready'); }
+function check(){
+  if (!document.fonts || !document.fonts.load) return ready();
+  document.fonts.load('18px "Material Symbols Outlined"', 'home').then(function(faces){
+    // no faces yet = the font's stylesheet hasn't arrived: look again shortly
+    if (faces && faces.length) ready(); else if (Date.now() - start < 6000) setTimeout(check, 250); else ready();
+  }, ready);
+}
+try { check(); } catch (e) { ready(); }
+setTimeout(ready, 6000);
+})();</script>"""
+
 CSS = """
 <style>
 :root{
@@ -70,6 +90,13 @@ header[data-testid="stHeader"]{ background: transparent !important; }
     font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 20;
     vertical-align: middle; font-size:18px;
 }
+/* until the icon font has loaded (FONT_READY_JS), an icon is a blank 1-letter box, never its name;
+   the animation shows them after 6 s even if that script never runs */
+html:not(.ms-ready) .material-symbols-outlined{
+    visibility: hidden; display: inline-block; width: 1em; overflow: hidden; white-space: nowrap;
+    animation: msReveal 0s linear 6s forwards;
+}
+@keyframes msReveal{ to{ visibility: visible; } }
 
 /* ---------- SIDEBAR ---------- */
 section[data-testid="stSidebar"]{
@@ -403,6 +430,8 @@ div[class*="st-key-ai_msg_report"] h2{ border-bottom: 1px solid var(--border); p
     font-size:12px; text-decoration:none !important; transition: all .15s ease; max-width: 240px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* the site name: a flex pill can't put "…" on bare text, its own box can */
+.src-dom{ min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .src-pill:hover{ border-color: rgba(79,142,247,.6); color:#fff !important; background: var(--accent-soft); }
 .src-num{
     width:18px; height:18px; border-radius:50%; background: var(--accent-soft); color: var(--accent-2);

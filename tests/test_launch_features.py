@@ -131,8 +131,11 @@ def test_build_llm_chains_models_and_still_supports_tools(monkeypatch):
     llm = groqllm.build_llm("k1", "openai/gpt-oss-20b")
     assert isinstance(llm, RunnableWithFallbacks)
     assert [m.model_name for m in [llm.runnable, *llm.fallbacks]] == ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
-    # a busy model hands over at once (no waiting out "try again in Xs"); only the last one is patient
-    assert llm.runnable.max_retries == 0 and llm.fallbacks[-1].max_retries == 6
+    # a busy model hands over at once (no waiting out "try again in Xs"); only the last one retries:
+    # once for chat (no spinner for minutes), patiently for Deep Research
+    assert llm.runnable.max_retries == 0 and llm.fallbacks[-1].max_retries == 1
+    research = groqllm.build_llm("k1", "openai/gpt-oss-20b", patient=True)
+    assert research.runnable.max_retries == 0 and research.fallbacks[-1].max_retries == 6
 
     @tool
     def search(query: str) -> str:
@@ -233,3 +236,33 @@ def test_global_cap_stops_everyone_on_the_built_in_key_but_not_own_keys(monkeypa
     assert main.limit_reached({"GROQ_API_KEY_IS_BUILTIN": True}) == "user"
     assert "a lot of people" in main.limit_message({"guest": False}, "global")
     assert "gear next to your name" in main.limit_message({"guest": True}, "user")
+
+
+def test_web_search_running_out_does_not_break_the_answer(monkeypatch):
+    from tavily.errors import UsageLimitExceededError
+    from src.langgraphagenticai.tools import search_tool
+
+    class OutOfCredits:
+        def __init__(self, *a, **k):
+            pass
+
+        def search(self, **kwargs):
+            raise UsageLimitExceededError("This request exceeds your plan's set usage limit.")
+
+    monkeypatch.setattr(search_tool, "RotatingTavilyClient", OutOfCredits)
+    [tavily_search] = search_tool.get_tools("t")
+    out = tavily_search.invoke({"query": "price of gold"})
+    assert out["results"] == [] and "unavailable" in out["error"]    # the model answers without the web
+
+
+def test_a_failed_answer_gives_the_question_back():
+    real_id = db_utils.create_user("failer", "F", "failer@example.com", "hash")
+    cid = db_utils.create_conversation(real_id, "Basic Chatbot", "t")
+    db_utils.add_message(cid, "user", "first")
+    db_utils.add_message(cid, "assistant", "answer")
+    assert db_utils.drop_unanswered_question(cid) is False          # newest message is an answer: kept
+    db_utils.add_message(cid, "user", "second")
+    before = db_utils.count_user_messages(real_id)
+    assert db_utils.drop_unanswered_question(cid) is True
+    assert db_utils.count_user_messages(real_id) == before - 1        # the failure didn't use up a message
+    assert [content for _, content in db_utils.get_messages(cid)] == ["first", "answer"]

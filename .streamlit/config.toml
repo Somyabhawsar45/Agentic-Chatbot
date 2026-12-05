@@ -3,6 +3,7 @@ fileWatcherType = "none"
 
 [client]
 toolbarMode = "minimal"   # hides the "Deploy" button and developer menu
+showErrorDetails = "none" # visitors never see a raw Python traceback
 
 [theme]
 base = "dark"

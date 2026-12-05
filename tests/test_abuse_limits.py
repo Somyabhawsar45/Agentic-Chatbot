@@ -125,19 +125,19 @@ def test_housekeeping_runs_hourly_and_cleans_up(monkeypatch):
     db_utils._run("INSERT INTO auth_events (kind, key, created_at) VALUES (?, ?, ?)", ("guest", "old-ip", old))
     db_utils.record_event("guest", "new-ip")
 
-    assert auth_session.housekeeping_if_due(now=10_000) is True
+    assert auth_session.housekeeping_if_due(now=10_000, wait=True) is True
     rows = {r["token_hash"] for r in db_utils._run("SELECT token_hash FROM login_tokens", fetch="all")}
     assert db_utils._token_hash(expired) not in rows and db_utils._token_hash(valid) in rows
     assert db_utils.count_events("guest", "old-ip", 10 * 86400) == 0
     assert db_utils.count_events("guest", "new-ip", 3600) == 1
-    assert auth_session.housekeeping_if_due(now=10_000 + 1800) is False    # not again within the hour
-    assert auth_session.housekeeping_if_due(now=10_000 + 3601) is True
+    assert auth_session.housekeeping_if_due(now=10_000 + 1800, wait=True) is False    # not again within the hour
+    assert auth_session.housekeeping_if_due(now=10_000 + 3601, wait=True) is True
 
 
 def test_housekeeping_never_breaks_the_page(monkeypatch):
     monkeypatch.setattr(auth_session, "_last_housekeeping", [0.0])
     monkeypatch.setattr(db_utils, "housekeeping", lambda: (_ for _ in ()).throw(RuntimeError("db down")))
-    assert auth_session.housekeeping_if_due(now=99_999) is True             # error swallowed
+    assert auth_session.housekeeping_if_due(now=99_999, wait=True) is True             # error swallowed
 
 
 def test_in_app_browsers_are_detected(monkeypatch):

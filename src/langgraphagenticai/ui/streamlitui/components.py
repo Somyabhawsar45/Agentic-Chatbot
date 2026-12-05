@@ -181,7 +181,7 @@ def source_pills_html(results: list, limit: int = 8) -> str:
         domain = html.escape(get_domain(r["url"]))
         pills.append(
             f'<a class="src-pill" href="{url}" target="_blank" rel="noopener noreferrer" title="{title}">'
-            f'{favicon_html(r["url"])}{domain}</a>'
+            f'{favicon_html(r["url"])}<span class="src-dom">{domain}</span></a>'   # own box, so a long name ends in "…"
         )
     if not pills:
         return ""

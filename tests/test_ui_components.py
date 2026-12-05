@@ -43,7 +43,7 @@ def test_source_pills_dedupe_icons_escape_and_drop_unsafe_links():
     assert '<span class="src-count">2 sources</span>' in html_out
     assert html_out.count('class="fav"') == 4                 # 2 in the stack + 1 per pill
     assert "domain=example.com&amp;sz=64" in html_out and ">E<img" in html_out   # icon over a letter badge
-    assert "</span>example.com</a>" in html_out and "</span>news.test</a>" in html_out
+    assert '<span class="src-dom">example.com</span></a>' in html_out and '<span class="src-dom">news.test</span></a>' in html_out
     assert "javascript:" not in html_out and "<b>title</b>" not in html_out
     assert 'rel="noopener noreferrer"' in html_out
     assert c.source_pills_html([]) == ""
