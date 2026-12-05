@@ -106,3 +106,12 @@ def test_the_token_is_kept_in_the_cookie_and_local_storage():
     assert r"(?:^|;\s*)netra_session=" in js
     # the cover waits for the app (the live server starts the signing-in run a moment late)
     assert "stSidebar" in js and "idleSince" in js
+    # the screen shows the app icon itself, sent with the component (not a pale copy of the sign-in logo)
+    assert "netra-cover-logo" in js and "data.logo" in js
+
+
+def test_try_it_now_cover_uses_the_app_icon_too():
+    from src.langgraphagenticai.ui.streamlitui.theme import CSS, GUEST_OPENING_JS
+    assert "netra-cover-logo" in GUEST_OPENING_JS and ".netra-cover-logo{" in CSS
+    script = GUEST_OPENING_JS.split("<script>", 1)[1]
+    assert "<span" not in script and "<img" not in script     # scripts with tags in strings are dropped
