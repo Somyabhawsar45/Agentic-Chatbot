@@ -53,3 +53,54 @@ def test_short_model_name():
     assert short_model_name("openai/gpt-oss-20b") == "gpt-oss-20b"
     assert short_model_name("llama-3.1-8b-instant") == "llama-3.1-8b-instant"
     assert short_model_name("") == "Model"
+
+
+class _State(dict):
+    """st.session_state stand-in: keys and attributes are the same thing."""
+    __getattr__ = dict.get
+
+    def __setattr__(self, key, value):
+        self[key] = value
+
+
+def _fake_streamlit(monkeypatch, token):
+    import types
+    fake = types.SimpleNamespace(session_state=_State(), context=types.SimpleNamespace(url="https://x"))
+    monkeypatch.setattr(auth_session, "st", fake)
+    monkeypatch.setattr(auth_session, "_saved_login_component",
+                        lambda: (lambda **kw: types.SimpleNamespace(token=token)))
+    return fake.session_state
+
+
+def test_saved_login_from_the_browser_signs_in_where_cookies_dont_reach_the_server(monkeypatch):
+    # Streamlit Cloud hides cookies from the app: the browser sends the saved token instead
+    uid = _user("browser_tok")
+    token = db_utils.create_login_token(uid, days=30)
+    state = _fake_streamlit(monkeypatch, token)
+    assert auth_session.restore_from_browser() is True
+    assert state["authenticated_user"]["id"] == uid and state["_netra_token"] == token
+
+
+def test_a_stale_saved_login_is_cleared_from_the_browser(monkeypatch):
+    state = _fake_streamlit(monkeypatch, "x" * 43)
+    assert auth_session.restore_from_browser() is False
+    assert "authenticated_user" not in state
+    assert "localStorage.removeItem" in state[auth_session._PENDING_JS]       # cleared, so no retry loop
+    assert auth_session.restore_from_browser.__doc__
+    _fake_streamlit(monkeypatch, None)
+    assert auth_session.restore_from_browser() is False                       # nothing saved: sign-in page
+
+
+def test_the_token_is_kept_in_the_cookie_and_local_storage():
+    import types
+    real = auth_session.st
+    try:
+        auth_session.st = types.SimpleNamespace(context=types.SimpleNamespace(url="https://x"))
+        saved, cleared = auth_session._cookie_js("abc", 60), auth_session._cookie_js("", 0)
+    finally:
+        auth_session.st = real
+    assert "document.cookie" in saved and 'localStorage.setItem("netra_session", "abc")' in saved
+    assert "Max-Age=0" in cleared and 'localStorage.removeItem("netra_session")' in cleared
+    js = auth_session._SAVED_LOGIN_JS
+    assert "localStorage.getItem" in js and 'setTriggerValue("token"' in js and "netra-opening" in js
+    assert r"(?:^|;\s*)netra_session=" in js

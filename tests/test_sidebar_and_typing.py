@@ -234,3 +234,43 @@ def test_cut_off_answer_is_kept_even_without_stop():
     from src.langgraphagenticai.ui.streamlitui.display_result import DisplayResultStreamlit
     src = inspect.getsource(DisplayResultStreamlit._save_stopped_answer)
     assert "if not stopped" not in src and "partial_answer" in src
+
+
+def test_site_names_drop_web_prefixes():
+    assert c.get_domain("https://www-pub.iaea.org/MTCD/x.pdf") == "iaea.org"
+    assert c.get_domain("https://www.bbc.co.uk/news") == "bbc.co.uk"
+    assert c.get_domain("https://m.youtube.com/watch") == "youtube.com"
+    assert c.get_domain("https://en.m.wikipedia.org/wiki/X") == "en.m.wikipedia.org"
+    assert c.get_domain("https://WWW.Example.com:8080/a?b") == "example.com"
+    assert c.get_domain("www.com") == "www.com" and c.get_domain("not a link") == "not a link"
+
+
+def test_old_saved_trace_lines_read_like_new_ones():
+    old = "Agent trace · 3 steps · 4.2s · used tavily_search, search_pdf, tavily_search"
+    assert c.friendly_trace_label(old) == "Agent trace · 3 steps · 4.2s · used web search, your document"
+    new = "Agent trace · 1 step · 0.8s · used web search"
+    assert c.friendly_trace_label(new) == new
+    assert c.friendly_trace_label("Agent trace · 1 step · 0.8s · no tools needed").endswith("no tools needed")
+
+
+def test_attached_pdf_shows_in_the_question_bubble():
+    from src.langgraphagenticai import vision
+    from src.langgraphagenticai.ui.streamlitui.display_result import user_message_html
+    saved = vision.with_pdf_note("Who is the head baker?", "orion.pdf")
+    assert vision.split_pdf_note(saved) == ("Who is the head baker?", "orion.pdf")
+    assert vision.split_pdf_note("plain question") == ("plain question", None)
+    bubble = user_message_html("Who is the head baker?", pdf_name="orion <b>.pdf")
+    assert "picture_as_pdf" in bubble and "orion &lt;b&gt;.pdf" in bubble
+
+
+def test_new_question_gets_its_edit_button_once_answered():
+    import inspect
+    from src.langgraphagenticai.ui.streamlitui.display_result import DisplayResultStreamlit
+    src = inspect.getsource(DisplayResultStreamlit)
+    assert "self._show_new_edit_button()" in src and "self._edit_slot = st.empty()" in src
+    assert "and not self.user_message" not in inspect.getsource(DisplayResultStreamlit._render_user)
+
+
+def test_phone_start_screen_note_sits_clear_of_the_cards():
+    from src.langgraphagenticai.ui.streamlitui.theme import CSS
+    assert 'html:has([class*="st-key-starter_"]) .stToastContainer{top: 124px' in CSS

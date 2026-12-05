@@ -1,9 +1,13 @@
 """
 Staying signed in, and "Continue with Google".
 
-Stay signed in: after a sign-in, a random token goes into a browser cookie (the database keeps only
-its SHA-256 hash). When the page is opened again, the cookie is checked and the user goes straight
-into the app. Signing out deletes the token and clears the cookie.
+Stay signed in: after a sign-in, a random token goes into a browser cookie and local storage (the
+database keeps only its SHA-256 hash). When the page is opened again, the token is checked and the user
+goes straight into the app. Signing out deletes the token and clears both.
+
+The server reads the cookie when it can (st.context.cookies, e.g. locally). Streamlit Community Cloud
+doesn't pass app cookies on to the app, so there a tiny browser component reads the saved token and
+sends it back (restore_from_browser).
 
 Google: uses Streamlit's built-in st.login (OpenID Connect). It only appears when an [auth] section
 is in .streamlit/secrets.toml (see README). A Google account is matched to a Netra account by email.
@@ -39,7 +43,10 @@ def session_for(user: dict, guest: bool = False, google: bool = False) -> dict:
 def _cookie_js(value: str, max_age: int) -> str:
     secure = "; Secure" if str(getattr(st.context, "url", "") or "").startswith("https") else ""
     cookie = f"{COOKIE}={value}; Max-Age={max_age}; Path=/; SameSite=Lax{secure}"
-    return f'<span class="netra-cookie"></span><script>document.cookie = {json.dumps(cookie)};</script>'
+    store = (f"localStorage.setItem({json.dumps(COOKIE)}, {json.dumps(value)})" if value
+             else f"localStorage.removeItem({json.dumps(COOKIE)})")
+    return (f'<span class="netra-cookie"></span><script>document.cookie = {json.dumps(cookie)};'
+            f'try {{ {store}; }} catch (e) {{}}</script>')
 
 
 def remember(user_id: int, days: float = REMEMBER_DAYS):
@@ -70,6 +77,80 @@ def restore_from_cookie() -> bool:
         return False
     st.session_state.authenticated_user = session_for(user)
     st.session_state["_netra_token"] = _cookie_value()
+    return True
+
+
+# Reads the saved token in the browser and sends it to the server once per page load. While it signs
+# in, the eye covers the sign-in page, so a returning user never sees it flash.
+_SAVED_LOGIN_JS = """
+export default function(component) {
+  const { setTriggerValue } = component;
+  if (window.__netraSavedLogin) return;
+  window.__netraSavedLogin = true;
+  let token = null;
+  const m = document.cookie.match(/(?:^|;\\s*)%(name)s=([^;]+)/);
+  if (m) token = decodeURIComponent(m[1]);
+  if (!token) { try { token = localStorage.getItem("%(name)s"); } catch (e) {} }
+  if (!token || !/^[A-Za-z0-9_-]{20,200}$/.test(token)) return;
+  const doc = document;
+  const cover = doc.createElement("div");
+  cover.className = "netra-opening";
+  const text = doc.createElement("div");
+  text.className = "netra-opening-text";
+  text.textContent = "Signing you in…";
+  cover.appendChild(text);
+  doc.body.appendChild(cover);
+  const start = Date.now();
+  let ran = false;
+  function tick() {
+    if (!cover.querySelector(".netra-eye")) {
+      const eye = doc.querySelector(".auth-hero .netra-eye, .netra-eye");
+      if (eye) cover.insertBefore(eye.cloneNode(true), text);
+    }
+    const app = doc.querySelector('[data-testid="stApp"]');
+    const s = app && app.getAttribute("data-test-script-state");
+    if (s === "running") ran = true;
+    const age = Date.now() - start;
+    if ((ran && s === "notRunning" && age > 300) || age > 12000) {
+      clearInterval(timer);
+      cover.classList.add("out");
+      setTimeout(function () { cover.remove(); }, 180);
+    }
+  }
+  const timer = setInterval(tick, 100);
+  tick();
+  setTriggerValue("token", token);
+}
+""" % {"name": COOKIE}
+
+_saved_login = []
+
+
+def _saved_login_component():
+    if not _saved_login:
+        _saved_login.append(st.components.v2.component("netra_saved_login", js=_SAVED_LOGIN_JS))
+    return _saved_login[0]
+
+
+def restore_from_browser() -> bool:
+    """
+    The sign-in page is about to show: a token saved in this browser signs straight in. Streamlit
+    Cloud hides cookies from the server, so the browser sends the token (on a quick second run).
+    True if signed in. A token that no longer works is cleared from the browser.
+    """
+    try:
+        result = _saved_login_component()(key="netra_saved_login", on_token_change=lambda: None)
+    except Exception:
+        return False
+    token = getattr(result, "token", None)
+    if not token or not isinstance(token, str):
+        return False
+    user = db_utils.user_for_login_token(token)
+    if not user:
+        st.session_state[_PENDING_JS] = _cookie_js("", 0)
+        return False
+    st.session_state.authenticated_user = session_for(user)
+    st.session_state["_netra_token"] = token
     return True
 
 

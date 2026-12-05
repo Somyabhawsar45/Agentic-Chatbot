@@ -41,6 +41,23 @@ def with_image_note(text: str, name: str) -> str:
     return f"{(text or '').strip()}\n\n[Image: {safe}]"
 
 
+PDF_NOTE = re.compile(r"\n*\[PDF: ([^\]\n]{1,120})\]\s*$")
+
+
+def with_pdf_note(text: str, name: str) -> str:
+    """The first question after a PDF is attached is saved with a note naming the PDF (shown as a chip)."""
+    safe = re.sub(r"[\[\]\n]", " ", name or "document.pdf").strip()[:120] or "document.pdf"
+    return f"{(text or '').strip()}\n\n[PDF: {safe}]"
+
+
+def split_pdf_note(content: str):
+    """'question\\n\\n[PDF: report.pdf]' -> ('question', 'report.pdf'); no note -> (content, None)."""
+    m = PDF_NOTE.search(content or "")
+    if not m:
+        return content, None
+    return content[:m.start()], m.group(1)
+
+
 def split_image_note(content: str):
     """'question\\n\\n[Image: chart.png]' -> ('question', 'chart.png'); no note -> (content, None)."""
     m = IMAGE_NOTE.search(content or "")

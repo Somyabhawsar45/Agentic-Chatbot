@@ -37,6 +37,8 @@ def index_uploaded_pdf(uploaded_file, usecase: str) -> bool:
             return False
 
     st.session_state.pdf_indexed_for = (st.session_state.current_conversation_id, uploaded_file.name)
+    # the next question in this chat shows the PDF as a chip in its bubble
+    st.session_state.pdf_note_for = (st.session_state.current_conversation_id, uploaded_file.name)
     # shown by loadui on the next rerun (survives st.rerun)
     st.session_state.pending_toast = f"📎 {uploaded_file.name} is ready · {n_chunks} passages indexed"
     return True
