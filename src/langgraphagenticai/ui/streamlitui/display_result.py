@@ -17,7 +17,7 @@ from src.langgraphagenticai.ui.streamlitui.components import (  # noqa: F401  (r
     ResearchProgress, citation_chips_html, clean_markdown, clean_snippet, dedupe_citations, describe_step,
     friendly_error, get_domain, report_header_html, safe_url, share_title, share_url, source_pills_html,
     timeline_html, typed_html, unique_sources, copy_button_html, HINTS_OFF_CSS, Typewriter,
-    tool_call_status, tool_result_status,
+    tool_call_status, tool_result_status, tool_label,
 )
 
 REPORT_MODES = ("Deep Research", "AI News")   # answers that get a "Download report" button
@@ -704,7 +704,8 @@ def stream_graph_answer(
         if paused:
             trace.update(label=f"Plan ready · {elapsed:.1f}s · waiting for your approval", state="complete")
         else:
-            used = f" · used {', '.join(dict.fromkeys(tools_used))}" if tools_used else " · no tools needed"
+            used = (f" · used {', '.join(dict.fromkeys(tool_label(t) for t in tools_used))}" if tools_used
+                    else " · no tools needed")
             steps = f"{step_count} step{'' if step_count == 1 else 's'}"
             trace_label = f"Agent trace · {steps} · {elapsed:.1f}s{used}"
             trace.update(label=trace_label, state="complete", expanded=False)
@@ -849,8 +850,8 @@ def _request_run_again(conversation_id: int):
 
 def _create_share(conversation_id: int, index: int, content: str, usecase: str):
     user = st.session_state.authenticated_user
+    # no toast: the Share box already shows the link, and on phones the toast covered its Copy button
     db_utils.create_share(user["id"], conversation_id, index, usecase, share_title(content), content)
-    st.toast("Link created. Copy it from the Share box.")
 
 
 def _stop_sharing(token: str):
@@ -1196,12 +1197,15 @@ class DisplayResultStreamlit:
 
 
     def _save_stopped_answer(self):
-        """'Stop' was clicked while an answer was being written: keep what was written so far."""
-        stopped = st.session_state.pop("stop_requested", False)
+        """An answer was cut off while being written: 'Stop' was clicked, or a new message was sent (or
+        anything else tapped) before it finished. Keep what was written so far. A new message used to
+        throw the half-written answer away, so the chat showed two questions in a row and then one
+        answer to both."""
+        st.session_state.pop("stop_requested", None)
         partial = st.session_state.pop("partial_answer", None)
         cid = st.session_state.current_conversation_id
         history = st.session_state.chat_history
-        if not stopped or not partial or cid is None or partial.get("cid") != cid:
+        if not partial or cid is None or partial.get("cid") != cid:
             return
         if not history or history[-1][0] != "user":
             return

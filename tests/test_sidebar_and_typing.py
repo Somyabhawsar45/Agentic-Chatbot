@@ -206,3 +206,31 @@ def test_new_question_gets_a_thinking_card_until_the_answer_card():
     assert 'key="ai_msg_pending"' in src
     # taken away when the answer card or job card shows, and whatever happens
     assert src.count("self._clear_pending()") >= 3
+
+
+def test_report_footnotes_render_as_numbers():
+    from src.langgraphagenticai.ui.streamlitui.components import clean_markdown
+    out = clean_markdown("in the US[^1]. More[^2][^3]\n[^1]: A source\n```\nx = a[^1]\n```")
+    assert "US[1]. More[2][3]" in out and "[1] A source" in out
+    assert "x = a[^1]" in out                       # code is left alone
+
+
+def test_trace_line_uses_plain_tool_names():
+    from src.langgraphagenticai.ui.streamlitui.components import tool_label
+    assert tool_label("tavily_search") == "web search"
+    assert tool_label("search_pdf") == "your document" and tool_label("save_memory") == "memory"
+
+
+def test_phone_menu_tap_only_closes_it_and_delete_asks_twice():
+    from src.langgraphagenticai.ui.streamlitui.loadui import PHONE_SIDEBAR_JS
+    assert "pointerdown" in PHONE_SIDEBAR_JS and "stopImmediatePropagation" in PHONE_SIDEBAR_JS
+    assert "Tap again to delete" in PHONE_SIDEBAR_JS and "st-key-dangerzone_" in PHONE_SIDEBAR_JS
+    script = PHONE_SIDEBAR_JS.split("<script>", 1)[1]
+    assert "<div" not in script and "<span" not in script
+
+
+def test_cut_off_answer_is_kept_even_without_stop():
+    import inspect
+    from src.langgraphagenticai.ui.streamlitui.display_result import DisplayResultStreamlit
+    src = inspect.getsource(DisplayResultStreamlit._save_stopped_answer)
+    assert "if not stopped" not in src and "partial_answer" in src
