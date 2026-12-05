@@ -229,7 +229,11 @@ class LoadStreamlitUI:
                 st.session_state[key] = value
 
         st.markdown(FONTS + CSS, unsafe_allow_html=True)
-        st.html(PHONE_SIDEBAR_JS + FONT_READY_JS, unsafe_allow_javascript=True)
+        from src.langgraphagenticai.ui.streamlitui.display_result import live_feel_js
+        # one script per st.html: only the first <script> in a block runs
+        st.html(PHONE_SIDEBAR_JS, unsafe_allow_javascript=True)
+        st.html(FONT_READY_JS, unsafe_allow_javascript=True)
+        st.html(live_feel_js(), unsafe_allow_javascript=True)
 
         if st.session_state.get("pending_toast"):
             st.toast(st.session_state.pending_toast)
