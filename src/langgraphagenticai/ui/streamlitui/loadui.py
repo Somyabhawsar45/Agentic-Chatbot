@@ -459,7 +459,9 @@ class LoadStreamlitUI:
                 chips += (f'<span class="chip"><span class="material-symbols-outlined">attach_file</span>'
                           f'{html.escape(truncate(pdf_name, 28))}</span>')
 
-        in_chat = bool(st.session_state.chat_history or st.session_state.current_conversation_id)
+        # a conversation with no messages yet (a PDF just attached, or the sample loaded) still shows the
+        # welcome screen, so it counts as the welcome here too: no small mode label above the big one
+        in_chat = bool(st.session_state.chat_history)
         # only on the welcome screen does the empty message box type out example questions;
         # inside a chat it just says "Message Netra…" (suggestions there get in the way)
         # The slot is always there, empty inside a chat. Streamlit matches page parts by their place:

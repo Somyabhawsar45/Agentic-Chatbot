@@ -268,6 +268,8 @@ function snapTemplates(){
   if (s && !isStale(s) && !s.closest('.netra-view')) { var b = topOf(s); if (b) tpl.starters = b.cloneNode(true); }
   var c = doc.querySelector('.stMain [class*="st-key-mode_chips"]');
   if (c && !isStale(c) && !c.closest('.netra-view')) { var t = topOf(c); if (t) tpl.chips = t.cloneNode(true); }
+  var p = doc.querySelector('.stMain [class*="st-key-sample_pdf_btn"]');
+  if (p && !isStale(p) && !p.closest('.netra-view')) { var q = topOf(p); if (q) tpl.sample = q.cloneNode(true); }
 }
 function currentMode(){
   var m = doc.querySelector('.nt-cur'), k = m && (m.className.match(/nt-cur-(\w+)/) || [])[1];
@@ -299,6 +301,12 @@ function welcomeView(slug){
   if (realMd) md.className = realMd.className;
   box.appendChild(md);
   var meta = MODES[slug] || {};
+  if (slug === 'chat_with_pdf'){
+    // Ask Your Docs has a sample-PDF button above the chips: without a copy of it, show the heading
+    // only, so nothing below has to move when the real page arrives
+    if (!tpl.sample) return box;
+    box.appendChild(tpl.sample.cloneNode(true));
+  }
   if (tpl.chips){
     var chips = tpl.chips.cloneNode(true), others = ORDER.filter(function(m){ return m !== slug; });
     chips.querySelectorAll('[class*="st-key-modechip_"]').forEach(function(c, i){
