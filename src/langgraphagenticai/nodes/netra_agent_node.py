@@ -25,7 +25,9 @@ Rules:
 
 WEB_GUIDE = (
     "- Use `tavily_search` for current events, recent facts or prices. "
-    "One search is usually enough; then answer from the results instead of searching again."
+    "One search is usually enough; then answer from the results instead of searching again. "
+    "A follow-up about something the earlier results didn't cover (another coin, team, company or "
+    "date) needs its own search: never guess a live number or reuse a time from earlier results."
 )
 NO_WEB_GUIDE = (
     "- You can't browse the web here. For live facts (news, prices, scores, anything after your "

@@ -159,4 +159,6 @@ def test_chat_box_placeholder_never_changes():
     assert main.count("st.chat_input(CHAT_BOX_PLACEHOLDER") == main.count("st.chat_input(") == 2
     assert c.CHAT_BOX_PLACEHOLDER == "Message Netra…"
     assert "research" in c.welcome_box_text("Deep Research")
-    assert "PDF" in c.welcome_box_text("Chat with PDF") and "+" in c.welcome_box_text("Basic Chatbot")
+    assert "PDF" in c.welcome_box_text("Chat with PDF")
+    # short enough for a phone's message box (about 25 characters fit)
+    assert all(len(c.welcome_box_text(m)) <= 26 for m in ("Deep Research", "Chat with PDF", "Basic Chatbot"))

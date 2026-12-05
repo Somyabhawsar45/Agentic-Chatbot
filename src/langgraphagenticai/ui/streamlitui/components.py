@@ -34,6 +34,13 @@ def clean_snippet(text: str, max_len: int = 200) -> str:
         if stripped and not any(re.match(p, stripped.lower()) for p in _JUNK_PATTERNS):
             lines.append(stripped)
     clean = " ".join(lines)
+    # web pages arrive as markdown: drop heading marks ("## About Bitcoin #### Bitcoin is…"),
+    # bold/italic stars and image/link syntax, so the preview reads as plain text
+    clean = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", clean)
+    clean = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", clean)
+    clean = re.sub(r"(^|\s)#{1,6}(?=\s)", r"\1", clean)
+    clean = re.sub(r"\*{1,3}|_{2,}", "", clean)
+    clean = re.sub(r"\s{2,}", " ", clean).strip()
     if len(clean) > max_len:
         cut = clean[:max_len]
         last_period = cut.rfind(".")
@@ -234,12 +241,13 @@ CHAT_BOX_PLACEHOLDER = "Message Netra…"
 
 
 def welcome_box_text(usecase: str) -> str:
-    """What the empty message box says on a mode's welcome screen, once the example questions end."""
+    """What the empty message box says on a mode's welcome screen, once the example questions end.
+    Short on purpose: on a phone the box has room for about 25 characters (longer text was cut off)."""
     if usecase == "Deep Research":
-        return "Enter a topic to research, or use the mic…"
+        return "Enter a topic to research…"
     if usecase == "Chat with PDF":
-        return "Ask about your PDF, attach one with +, or use the mic…"
-    return "Ask anything, attach a PDF or image with +, or use the mic…"
+        return "Ask about your PDF…"
+    return "Ask anything…"
 
 
 def typing_hints_css(hints: list, rest: str = "Ask anything…", type_ms: int = 55, hold_ms: int = 1700,
