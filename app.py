@@ -182,6 +182,10 @@ def render_auth_gate():
     st.html(FONT_READY_JS, unsafe_allow_javascript=True)   # icons never show as words (link previews too)
     st.html(GUEST_OPENING_JS, unsafe_allow_javascript=True)   # "Try it now" opens with the eye, not a blank page
 
+    # "Keep me signed in" on Streamlit Cloud: the browser sends its saved token (cookies don't reach us)
+    if not st.session_state.get("signed_out") and auth_session.restore_from_browser():
+        return True
+
     # Everything lives in one placeholder. On sign-in it is cleared and the app opens in this same
     # run (no st.rerun), so the sign-in page never lingers greyed-out behind the app while it loads.
     page = st.empty()

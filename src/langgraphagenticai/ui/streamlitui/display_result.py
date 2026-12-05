@@ -17,7 +17,7 @@ from src.langgraphagenticai.ui.streamlitui.components import (  # noqa: F401  (r
     ResearchProgress, citation_chips_html, clean_markdown, clean_snippet, dedupe_citations, describe_step,
     friendly_error, get_domain, report_header_html, safe_url, share_title, share_url, source_pills_html,
     timeline_html, typed_html, unique_sources, copy_button_html, HINTS_OFF_CSS, Typewriter,
-    tool_call_status, tool_result_status, tool_label,
+    tool_call_status, tool_result_status, tool_label, friendly_trace_label,
 )
 
 REPORT_MODES = ("Deep Research", "AI News")   # answers that get a "Download report" button
@@ -416,9 +416,12 @@ def render_thinking(placeholder, label: str = "Thinking…"):
     placeholder.markdown(thinking_html(label), unsafe_allow_html=True)
 
 
-def user_message_html(content: str, image_name: str = None, thumb: str = None) -> str:
+def user_message_html(content: str, image_name: str = None, thumb: str = None, pdf_name: str = None) -> str:
     safe = html.escape(content or "").replace("\n", "<br>")
     picture = ""
+    if pdf_name:
+        picture = (f'<div class="bubble-file"><span class="material-symbols-outlined">picture_as_pdf</span>'
+                   f'{html.escape(pdf_name)}</div>')
     if thumb and thumb.startswith("data:image/"):
         picture = f'<img class="bubble-img" src="{thumb}" alt="{html.escape(image_name or "image", quote=True)}">'
     elif image_name:
@@ -427,10 +430,10 @@ def user_message_html(content: str, image_name: str = None, thumb: str = None) -
     return f'<div class="msg-user"><div class="bubble-user">{picture}{safe}</div></div>'
 
 
-def render_user_message(content: str, image_name: str = None, thumb: str = None):
+def render_user_message(content: str, image_name: str = None, thumb: str = None, pdf_name: str = None):
     """Your message as a bubble on the right. An attached picture shows above the text, or, after a
-    reload (only its name is saved), as a small file chip."""
-    st.markdown(user_message_html(content, image_name, thumb), unsafe_allow_html=True)
+    reload (only its name is saved), as a small file chip. A PDF attached with it shows as a chip."""
+    st.markdown(user_message_html(content, image_name, thumb, pdf_name), unsafe_allow_html=True)
 
 
 def show_sent_message_early(slot, text: str):
@@ -456,7 +459,7 @@ def render_turn_extras(extras: dict, answer: str):
     """An earlier answer's trace line, page chips and web sources, drawn the same way as when it was written."""
     trace = extras.get("trace")
     if trace:
-        with st.status(trace["label"], state="complete", expanded=False):
+        with st.status(friendly_trace_label(trace["label"]), state="complete", expanded=False):
             st.markdown(timeline_html(trace["lines"]), unsafe_allow_html=True)
     render_pdf_citations(extras.get("pdf") or [], answer)
     render_sources(extras.get("web") or [])
@@ -813,6 +816,7 @@ def _regenerate(conversation_id: int, answer_index: int, usecase: str):
     if not 0 <= question_index < len(history) or history[question_index][0] != "user":
         return
     question, _ = vision.split_image_note(history[question_index][1])
+    question, _ = vision.split_pdf_note(question)
     _rewind(conversation_id, question_index, question, usecase)
 
 
@@ -910,6 +914,7 @@ class DisplayResultStreamlit:
         self._job = None             # latest background job of this chat (Deep Research / AI News)
         self._job_started = False
         self._pending = None         # the stand-in "thinking" card under a new question
+        self._edit_slot = None       # where the new question's Edit button goes once it is answered
 
         if "chat_history" not in st.session_state:
             st.session_state.chat_history = []
@@ -969,6 +974,21 @@ class DisplayResultStreamlit:
                     self._render_actions(answer, saved)
                 mark_slot.markdown(turn_mark_html(latest=True), unsafe_allow_html=True)
         return answer
+
+    def _show_new_edit_button(self):
+        """The question just sent gets its Edit button as soon as its answer is written. It used to show
+        only after the page next refreshed (the next tap anywhere)."""
+        slot, self._edit_slot = self._edit_slot, None
+        cid = st.session_state.current_conversation_id
+        history = st.session_state.chat_history
+        if slot is None or self.usecase not in CHAT_MODES or cid is None or self.graph is None:
+            return
+        if len(history) < 2 or history[-1][0] != "assistant" or history[-2][0] != "user":
+            return
+        index = len(history) - 2
+        with slot.container(key=f"useractions_{index}", horizontal=True, horizontal_alignment="right"):
+            st.button("Edit", icon=":material/edit:", key=f"edit_{cid}_{index}",
+                      help="Edit and send again", on_click=_start_edit, args=(cid, index))
 
     def _clear_pending(self):
         """The real answer card is about to show: take the stand-in away."""
@@ -1190,6 +1210,7 @@ class DisplayResultStreamlit:
                     self._run_vision()
                 else:
                     handler()
+                self._show_new_edit_button()
             finally:
                 self._clear_pending()
         if self.usecase in BACKGROUND_MODES and not self._job_started:
@@ -1221,9 +1242,10 @@ class DisplayResultStreamlit:
         """Your message. In chat modes an Edit button (shown on hover) lets you change it and send it again."""
         cid = st.session_state.current_conversation_id
         question, image_name = vision.split_image_note(content)
+        question, pdf_name = vision.split_pdf_note(question)
         image = _image_of(cid, index) or {}
-        editable = (self.usecase in CHAT_MODES and cid is not None and self.graph is not None
-                    and not self.user_message)
+        # also while a new answer is being written (tapping Edit then keeps what was written so far)
+        editable = self.usecase in CHAT_MODES and cid is not None and self.graph is not None
         if editable and st.session_state.get("editing") == (cid, index):
             key = f"edit_text_{cid}_{index}"
             with st.container(key=f"useredit_{index}"):
@@ -1237,7 +1259,7 @@ class DisplayResultStreamlit:
                               on_click=_send_edit, args=(cid, index, key, self.usecase))
             return
         with st.container(key=f"usermsg_{index}"):
-            render_user_message(question, image_name, image.get("thumb"))
+            render_user_message(question, image_name, image.get("thumb"), pdf_name)
             if editable:
                 with st.container(key=f"useractions_{index}", horizontal=True, horizontal_alignment="right"):
                     st.button("Edit", icon=":material/edit:", key=f"edit_{cid}_{index}",
@@ -1248,8 +1270,14 @@ class DisplayResultStreamlit:
         """Show + save the user's message. False if there is no new message."""
         if not self.user_message:
             return False
+        note = st.session_state.get("pdf_note_for")
+        pdf_name = None
+        if note and note[0] is not None and note[0] == st.session_state.current_conversation_id:
+            pdf_name = note[1]
+            st.session_state.pop("pdf_note_for", None)
         with st.container(key=f"usermsg_{len(st.session_state.chat_history)}"):   # as _render_user draws it
-            render_user_message(self.user_message)
+            render_user_message(self.user_message, pdf_name=pdf_name)
+            self._edit_slot = st.empty()   # the Edit button, once the answer is written (same place as later)
             # Netra "thinking" under the question while the chat is saved and the model gets ready (about
             # a second on the live server); without it the page showed only the question meanwhile.
             # Inside the question's box, so the page keeps the same layout as when the chat is redrawn.
@@ -1258,7 +1286,7 @@ class DisplayResultStreamlit:
                 st.markdown(AI_HEAD, unsafe_allow_html=True)
                 st.markdown(thinking_html(), unsafe_allow_html=True)
         self._ensure_conversation(self.user_message)
-        self._persist("user", self.user_message)
+        self._persist("user", vision.with_pdf_note(self.user_message, pdf_name) if pdf_name else self.user_message)
         return True
 
     def _memory_note(self) -> str:
@@ -1299,6 +1327,7 @@ class DisplayResultStreamlit:
         st.session_state.setdefault("msg_images", {})[f"{cid}:{index}"] = image   # thumbnail + resend
         with st.container(key=f"usermsg_{index}"):
             render_user_message(question, image["name"], image["thumb"])
+            self._edit_slot = st.empty()   # the Edit button, once the answer is written
         self._persist("user", vision.with_image_note(question, image["name"]))
 
         system = SystemMessage(content=(

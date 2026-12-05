@@ -48,9 +48,16 @@ def clean_snippet(text: str, max_len: int = 200) -> str:
     return clean
 
 
+_WEB_PREFIX = re.compile(r"^(?:www[\w-]*|m|mobile)\.(?=[^.]+\.[^.]+)", re.IGNORECASE)
+
+
 def get_domain(url: str) -> str:
-    match = re.search(r"https?://(?:www\.)?([^/]+)", str(url or ""))
-    return match.group(1) if match else str(url or "")
+    """The site's name as people know it: 'www.bbc.co.uk' -> 'bbc.co.uk', 'www-pub.iaea.org' ->
+    'iaea.org', 'm.youtube.com' -> 'youtube.com'. Something that isn't a link comes back unchanged."""
+    match = re.search(r"https?://([^/?#:\s]+)", str(url or ""))
+    if not match:
+        return str(url or "")
+    return _WEB_PREFIX.sub("", match.group(1).lower())
 
 
 def safe_url(url):
@@ -326,6 +333,19 @@ def tool_label(tool_name: str) -> str:
     if name.startswith("tavily"):
         return "web search"
     return {"search_pdf": "your document", "save_memory": "memory"}.get(name, name.replace("_", " "))
+
+
+_TRACE_USED = re.compile(r"( · used )(.+)$")
+
+
+def friendly_trace_label(label: str) -> str:
+    """A trace line saved before tool names were made readable ("· used tavily_search") reads like a
+    new one ("· used web search")."""
+    match = _TRACE_USED.search(label or "")
+    if not match:
+        return label
+    names = dict.fromkeys(tool_label(name.strip()) for name in match.group(2).split(",") if name.strip())
+    return label[:match.start()] + match.group(1) + ", ".join(names)
 
 
 def tool_result_status(tool_name: str, results: int = 0) -> str:

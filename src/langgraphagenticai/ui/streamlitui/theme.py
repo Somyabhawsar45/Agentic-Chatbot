@@ -1386,6 +1386,9 @@ div[class*="st-key-useredit_"] button[kind="secondary"]{ background: transparent
 /* phones: notes like "Sample report loaded" sit just above the message box, not over the top bar */
 @media (max-width: 640px){
     .stToastContainer{ top: auto !important; bottom: 92px !important; left: 12px !important; right: 12px !important; }
+    /* on the start screen the bottom is full of suggestion cards: the note shows in the empty space
+       between the model button and the logo instead ("Welcome to Netra" covered the last card) */
+    html:has([class*="st-key-starter_"]) .stToastContainer{ top: 124px !important; bottom: auto !important; }
 }
 
 /* Regenerate on an answer that is no longer the newest: kept in place (switched off) but not shown */
