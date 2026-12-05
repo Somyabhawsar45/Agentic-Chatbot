@@ -19,7 +19,9 @@
 ---
 
 ## 🔗 Live Demo
-[netra-agent.streamlit.app](https://netra-agent.streamlit.app) — no API key needed (demo key with a daily message limit; add your own Groq key in ⚙ Settings for unlimited use).
+[netra-agent.streamlit.app](https://netra-agent.streamlit.app) — an AI agent that searches the web with sources, answers from your PDFs with page citations, and writes cited research reports. Free to try, no sign-up needed.
+
+The demo runs on a shared key with a daily message limit; add your own Groq key in ⚙ Settings for unlimited use.
 
 ## 🚀 Features
 Four modes, each with one clear job:

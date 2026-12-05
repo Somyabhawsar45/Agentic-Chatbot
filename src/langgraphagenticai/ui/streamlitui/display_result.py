@@ -320,6 +320,7 @@ def stream_graph_answer(
         stop.empty()
         _drop_partial()
         st.error(friendly_error(e))
+        st.session_state.answer_failed = True     # _answer_turn gives the message back (not counted)
         return ""
 
     answer = answer or fallback_answer
@@ -385,6 +386,7 @@ def stream_llm_answer(llm, messages: list, card_key: str, extras_key: str = "tur
         stop.empty()
         _drop_partial()
         st.error(friendly_error(e))
+        st.session_state.answer_failed = True     # _answer_turn gives the message back (not counted)
         return ""
     answer = vision.strip_thinking(raw).strip()
     if answer:
@@ -584,14 +586,40 @@ class DisplayResultStreamlit:
         with st.container(key=f"turn_{index}"):
             head = st.container(key=f"turnhead_{index}")
             actions_slot, mark_slot = st.empty(), st.empty()
+            st.session_state.answer_failed = False
             with head:
                 answer = write(f"turnextra_{index}", extras)
+            if not answer and st.session_state.pop("answer_failed", False):
+                self._give_back_question()
             saved = self._persist_answer(answer, extras)
             if saved >= 0:
                 with actions_slot.container():
                     self._render_actions(answer, saved)
                 mark_slot.markdown(turn_mark_html(latest=True), unsafe_allow_html=True)
         return answer
+
+    def _give_back_question(self):
+        """The answer failed with an error: the question isn't kept or counted, so sending it again
+        doesn't cost another free message and the agent doesn't see it twice."""
+        cid = st.session_state.current_conversation_id
+        history = st.session_state.chat_history
+        if cid is None or not history or history[-1][0] != "user":
+            return
+        try:
+            if not db_utils.drop_unanswered_question(cid):
+                return
+            history.pop()
+            # it was a new chat: don't leave an empty one in the sidebar (a PDF chat keeps its document)
+            if not history and self.usecase in AGENT_MODES:
+                db_utils.delete_conversation(cid)
+                st.session_state.current_conversation_id = None
+            if self.usecase in AGENT_MODES:
+                # the agent's memory may already hold the question; rebuilt from saved messages next turn
+                from src.langgraphagenticai.memory.checkpointer import delete_thread
+                delete_thread(cid)
+        except Exception:
+            return
+        st.caption("This message wasn't counted. Send it again in a moment.")
 
     def _next_card_key(self) -> str:
         # unique per stream (a research run can stream twice in one rerun: pause + auto-approve);

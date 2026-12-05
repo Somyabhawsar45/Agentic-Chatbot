@@ -167,12 +167,15 @@ def render_auth_gate():
         if auth_session.restore_from_cookie() or auth_session.sign_in_with_google_session():
             return True
 
-    from src.langgraphagenticai.ui.streamlitui.theme import CSS, FONTS
+    from src.langgraphagenticai.ui.streamlitui.theme import CSS, FONT_READY_JS, FONTS
 
     from src.langgraphagenticai.ui.streamlitui.brand import eye_html, logo_image
 
-    st.set_page_config(page_title="Netra | Sign in", page_icon=logo_image(64) or "👁", layout="centered")
+    # the first page anyone sees, and the title of the link card when the app is shared (LinkedIn etc.)
+    st.set_page_config(page_title="Netra AI · Web search, PDF answers & research", page_icon=logo_image(64) or "👁",
+                       layout="centered")
     st.markdown(FONTS + CSS, unsafe_allow_html=True)
+    st.html(FONT_READY_JS, unsafe_allow_javascript=True)   # icons never show as words (link previews too)
 
     # Everything lives in one placeholder. On sign-in it is cleared and the app opens in this same
     # run (no st.rerun), so the sign-in page never lingers greyed-out behind the app while it loads.

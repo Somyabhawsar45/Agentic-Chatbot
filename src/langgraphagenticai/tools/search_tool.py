@@ -1,9 +1,15 @@
+import logging
 from typing import Literal, Optional
 
 from langchain_core.tools import tool
 from langgraph.prebuilt import ToolNode
 
 from src.langgraphagenticai.tools.tavily_pool import RotatingTavilyClient
+
+logger = logging.getLogger(__name__)
+
+SEARCH_UNAVAILABLE = ("Web search is unavailable right now. Do not search again. Answer from what you "
+                      "already know and tell the user briefly that live web results could not be fetched.")
 
 
 def get_tools(tavily_api_key=None):
@@ -19,7 +25,11 @@ def get_tools(tavily_api_key=None):
         """Search the web for current events, recent facts, prices or anything that may have changed.
         Use a short, specific query. Optionally limit results to the past day, week, month or year."""
         kwargs = {"time_range": time_range} if time_range else {}
-        return client.search(query=query, max_results=2, topic="general", **kwargs)
+        try:
+            return client.search(query=query, max_results=2, topic="general", **kwargs)
+        except Exception as e:   # out of credits, bad key, network: answer without the web instead of failing
+            logger.warning("Web search failed: %s", type(e).__name__)
+            return {"query": query, "results": [], "error": SEARCH_UNAVAILABLE}
 
     return [tavily_search]
 

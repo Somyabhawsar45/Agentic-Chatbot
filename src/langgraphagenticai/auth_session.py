@@ -237,17 +237,26 @@ _housekeeping_lock = threading.Lock()
 _last_housekeeping = [0.0]
 
 
-def housekeeping_if_due(now: float = None) -> bool:
+def housekeeping_if_due(now: float = None, wait: bool = False) -> bool:
     """
     At most once an hour (per server): delete expired guests, tokens and limit rows. It runs when
     anyone opens the app, including the keep-alive visit every 10 minutes, so the database sees
-    regular activity and a free Supabase project doesn't pause. Never blocks or breaks the page.
+    regular activity and a free Supabase project doesn't pause. Never blocks or breaks the page:
+    the clean-up runs in a background thread (wait=True runs it inline, for tests).
     """
     now = time.time() if now is None else now
     with _housekeeping_lock:
         if now - _last_housekeeping[0] < _HOUSEKEEPING_EVERY:
             return False
         _last_housekeeping[0] = now
+    if wait:
+        _housekeeping()
+    else:
+        threading.Thread(target=_housekeeping, name="netra-housekeeping", daemon=True).start()
+    return True
+
+
+def _housekeeping():
     try:
         deleted = db_utils.housekeeping()
         if deleted:

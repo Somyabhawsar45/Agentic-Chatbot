@@ -10,7 +10,7 @@ from src.langgraphagenticai.ui.uiconfigfile import Config
 from src.langgraphagenticai.database import db_utils
 from src.langgraphagenticai.ui.streamlitui.modes import AGENT_MODES, NAV_ORDER, current_mode, hints, mode
 from src.langgraphagenticai.ui.streamlitui.components import css_string, typing_hints_css, welcome_box_text
-from src.langgraphagenticai.ui.streamlitui.theme import CSS, FONTS, html_block
+from src.langgraphagenticai.ui.streamlitui.theme import CSS, FONT_READY_JS, FONTS, html_block
 from src.langgraphagenticai.ui.streamlitui.brand import eye_html, logo_image
 
 # (internal_usecase_value, material_icon_name, display_label) — kept for compatibility
@@ -229,7 +229,7 @@ class LoadStreamlitUI:
                 st.session_state[key] = value
 
         st.markdown(FONTS + CSS, unsafe_allow_html=True)
-        st.html(PHONE_SIDEBAR_JS, unsafe_allow_javascript=True)
+        st.html(PHONE_SIDEBAR_JS + FONT_READY_JS, unsafe_allow_javascript=True)
 
         if st.session_state.get("pending_toast"):
             st.toast(st.session_state.pending_toast)
