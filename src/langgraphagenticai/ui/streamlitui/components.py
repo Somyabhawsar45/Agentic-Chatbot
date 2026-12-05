@@ -114,10 +114,23 @@ def clean_markdown(text: str) -> str:
         elif in_code:
             out.append(line)
         elif line.lstrip().startswith("|"):
-            out.append(_clean_table_row(line))
+            out.append(_footnotes(_clean_table_row(line)))
         else:
-            out.append(_BR.sub("  \n", line))
+            out.append(_footnotes(_BR.sub("  \n", line)))
     return "\n".join(out)
+
+
+_FOOTNOTE_DEF = re.compile(r"^(\s*)\[\^(\w{1,12})\]:\s*")
+_FOOTNOTE_REF = re.compile(r"\[\^(\w{1,12})\]")
+
+
+def _footnotes(line: str) -> str:
+    """Streamlit doesn't render markdown footnotes, so reports showed "...States[^1]." as text.
+    A reference becomes [1], and a "[^1]: source" line becomes "[1] source"."""
+    if "[^" not in line:
+        return line
+    line = _FOOTNOTE_DEF.sub(r"\1[\2] ", line)
+    return _FOOTNOTE_REF.sub(r"[\1]", line)
 
 
 def md_inline(text: str) -> str:
@@ -305,6 +318,14 @@ def tool_call_status(tool_calls: list) -> str:
         if name == "save_memory":
             return "Saving that to memory…"
     return "Working…"
+
+
+def tool_label(tool_name: str) -> str:
+    """A tool's name as people read it in the trace line ("used web search", not "used tavily_search")."""
+    name = tool_name or ""
+    if name.startswith("tavily"):
+        return "web search"
+    return {"search_pdf": "your document", "save_memory": "memory"}.get(name, name.replace("_", " "))
 
 
 def tool_result_status(tool_name: str, results: int = 0) -> str:

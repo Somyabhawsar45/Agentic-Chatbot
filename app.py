@@ -73,6 +73,8 @@ div[data-testid="stForm"]{
 div[data-testid="stForm"] [data-testid="stVerticalBlock"]{ gap: .55rem; }
 div[data-testid="stTabs"] [data-baseweb="tab-panel"]{ padding-top: .6rem; }
 div[data-testid="stForm"] input{ background: var(--bg) !important; border-radius: 10px !important; }
+/* the box around a password field (where the show-password eye sits) matches the field: it was two-toned */
+div[data-testid="stForm"] div:has(> input){ background: var(--bg) !important; border-radius: 10px !important; }
 div[data-testid="stForm"] [data-testid="stFormSubmitButton"] button{
     background: linear-gradient(135deg, var(--accent), #2a5bd7) !important;
     border: none !important; border-radius: 10px !important; color:#fff !important; font-weight:600;

@@ -48,6 +48,7 @@ setTimeout(ready, 6000);
 # "Try it now" on the sign-in page: the guest account is made and the whole app drawn in one run (about two
 # seconds on the live server), and the page sat empty meanwhile. The Netra eye shows at once instead, until
 # the app is there (or the run ends with a message, e.g. the guest limit).
+# It also scrolls a new sign-in / sign-up message into view on phones.
 GUEST_OPENING_JS = """<span class="pop-mark"></span><script>(function(){
 if (window.__netraOpening) return; window.__netraOpening = true;
 var doc = document, cover = null, info = null;
@@ -71,6 +72,18 @@ doc.addEventListener('click', function(e){
   var b = e.target && e.target.closest ? e.target.closest('[class*="st-key-guest_btn"] button') : null;
   if (b && !e.button) show();
 }, true);
+// a sign-in or sign-up message ("Passwords do not match.") shows under the form, below the screen on
+// a phone, so tapping the button seemed to do nothing: bring a new message into view
+// (Streamlit reuses the element, so it is checked each time it becomes visible or its text changes)
+setInterval(function(){
+  doc.querySelectorAll('[data-testid="stForm"] [data-testid="stAlert"], [class*="st-key-guest_entry"] [data-testid="stAlert"]').forEach(function(a){
+    var r = a.getBoundingClientRect(), shown = r.height > 0 && a.closest('[data-stale="true"]') === null;
+    var key = shown ? a.textContent : '';
+    if (key && key !== a.__ntShown && (r.bottom > window.innerHeight || r.top < 0))
+      a.scrollIntoView({block: 'center', behavior: 'smooth'});
+    a.__ntShown = key;
+  });
+}, 200);
 setInterval(function(){
   if (!cover) return;
   var s = state(), age = Date.now() - info.start;
@@ -122,6 +135,9 @@ header[data-testid="stHeader"]{ background: transparent !important; }
 [data-testid="stBottomBlockContainer"]{ background: transparent !important; }
 #MainMenu, footer, .stAppDeployButton, [data-testid="stAppDeployButton"]{ display:none !important; }
 .block-container{ padding-top: 2.2rem !important; max-width: 980px; }
+/* the message box is as wide as the chat above it: with the sidebar closed on a laptop it ran almost
+   the full screen width, past the column the answers sit in */
+[data-testid="stBottomBlockContainer"]{ max-width: 980px; margin-left: auto !important; margin-right: auto !important; }
 
 ::-webkit-scrollbar{ width:8px; height:8px; }
 ::-webkit-scrollbar-thumb{ background:#1f1f24; border-radius:8px; }
@@ -979,6 +995,9 @@ div[class*="st-key-msgactions_"] [data-testid="stPopoverButton"] > div > div[ari
 [data-testid="stPopoverBody"]:has(.pop-hist) button:hover{ background: var(--bg-raised) !important; }
 [data-testid="stPopoverBody"]:has(.pop-hist) div[class*="st-key-dangerzone_h"] button p,
 [data-testid="stPopoverBody"]:has(.pop-hist) div[class*="st-key-dangerzone_h"] button [data-testid="stIconMaterial"]{ color: var(--danger) !important; }
+/* Delete asks once more ("Tap again to delete", PHONE_SIDEBAR_JS) */
+[data-testid="stPopoverBody"] div[class*="st-key-dangerzone_h"] button.nt-armed{ background: var(--danger) !important; border-color: var(--danger) !important; }
+[data-testid="stPopoverBody"] div[class*="st-key-dangerzone_h"] button.nt-armed :is(p, [data-testid="stIconMaterial"]){ color: #fff !important; }
 [data-testid="stPopoverBody"]:has(.pop-hist) input{ font-size: 12.5px !important; min-height: 32px; padding: 4px 8px !important; }
 
 /* Deep Research map: smaller cards */
@@ -1058,7 +1077,7 @@ div[class*="st-key-mode_chips"] button [data-testid="stIconMaterial"]{ font-size
     div[class*="st-key-msgactions_"], div[class*="st-key-turn_"] div[class*="st-key-msgactions_"]{ opacity: .85 !important; }
 }
 /* big monitors: a little more reading width */
-@media (min-width: 1600px){ .block-container{ max-width: 1080px; } }
+@media (min-width: 1600px){ .block-container, [data-testid="stBottomBlockContainer"]{ max-width: 1080px; } }
 /* tablets and small laptops: a little less side padding so the chat keeps its room */
 @media (min-width: 641px) and (max-width: 1100px){
     .block-container{ padding-left: 2rem !important; padding-right: 2rem !important; }

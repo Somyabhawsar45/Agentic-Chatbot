@@ -34,15 +34,50 @@ function closeSidebar(){
   const b = document.querySelector('[data-testid="stSidebarCollapseButton"] button');
   if (b && openSidebar()) b.click();
 }
+// A tap beside the open menu only closes the menu: it used to also press what was under it (a
+// suggestion card sent a question nobody asked). Streamlit already closes the menu when the finger
+// touches down, so the tap is marked then, while the menu is still open, and its click is dropped.
+let closingTap = 0;
+document.addEventListener('pointerdown', function(e){
+  if (window.innerWidth > PHONE || !openSidebar()) return;
+  const t = e.target;
+  if (t.closest && !t.closest('section[data-testid="stSidebar"]') && t.closest('.stMain, [data-testid="stBottom"]'))
+    closingTap = Date.now();
+}, true);
 document.addEventListener('click', function(e){
+  if (closingTap && Date.now() - closingTap < 800) {
+    closingTap = 0;
+    e.preventDefault(); e.stopImmediatePropagation();
+    closeSidebar();
+    return;
+  }
   if (window.innerWidth > PHONE || !openSidebar()) return;
   const t = e.target;
   if (t.closest('section[data-testid="stSidebar"]')) {
     if (t.closest('[class*="st-key-navitem_"] button, [class*="st-key-newchat_wrap"] button, [class*="st-key-convo_"] button'))
       setTimeout(closeSidebar, 120);
-  } else if (t.closest('.stMain')) {
+  } else if (t.closest('.stMain, [data-testid="stBottom"]')) {
     closeSidebar();
   }
+}, true);
+// Deleting a chat can't be undone, and Delete sits right under Pin and Rename: the first tap only
+// asks "Tap again to delete"; a second tap within a few seconds deletes.
+let armed = null, armTimer = null;
+function disarm(){
+  if (!armed) return;
+  const p = armed.querySelector('p'); if (p && armed.dataset.label) p.textContent = armed.dataset.label;
+  armed.classList.remove('nt-armed'); armed = null; clearTimeout(armTimer);
+}
+document.addEventListener('click', function(e){
+  const b = e.target.closest && e.target.closest('[class*="st-key-dangerzone_"] button');
+  if (!b) { disarm(); return; }
+  if (armed === b) { disarm(); return; }          // second tap: let it through
+  disarm();
+  e.preventDefault(); e.stopImmediatePropagation();
+  const p = b.querySelector('p');
+  if (p) { b.dataset.label = p.textContent; p.textContent = 'Tap again to delete'; }
+  b.classList.add('nt-armed'); armed = b;
+  armTimer = setTimeout(disarm, 3500);
 }, true);
 })();</script>"""
 
