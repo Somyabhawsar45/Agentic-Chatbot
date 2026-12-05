@@ -162,3 +162,14 @@ def test_chat_box_placeholder_never_changes():
     assert "PDF" in c.welcome_box_text("Chat with PDF")
     # short enough for a phone's message box (about 25 characters fit)
     assert all(len(c.welcome_box_text(m)) <= 26 for m in ("Deep Research", "Chat with PDF", "Basic Chatbot"))
+
+
+def test_live_feel_script_survives_streamlit():
+    import re
+    from src.langgraphagenticai.ui.streamlitui.display_result import live_feel_js
+    out = live_feel_js()
+    assert out.count("<script>") == 1 == out.count("</script>")         # only one script per st.html runs
+    script = re.search(r"<script>(.*)</script>", out, re.S).group(1)
+    assert "<div" not in script and "<span" not in script                # tags in a script got it dropped
+    assert "data:image" not in out and len(out) < 12_000                  # no picture re-sent on every rerun
+    assert "CSS.highlights" in script and "stChatInputSubmitButton" in script

@@ -322,9 +322,11 @@ class Typewriter:
     under a second and looks like it appeared all at once. Text that has arrived is revealed at
     `chars_per_sec`; when a lot is waiting, the pace rises so what's left never takes longer than
     `max_catch_up` seconds. `render(text, done)` draws the visible text.
+    Frames are ~16 a second: the browser smooths between them at its own frame rate
+    (display_result.live_feel_js), so more updates would only cost the phone extra re-drawing.
     """
     def __init__(self, render, chars_per_sec: float = 320, max_catch_up: float = 2.5,
-                 frame: float = 0.035, clock=None, sleep=None):
+                 frame: float = 0.06, clock=None, sleep=None):
         import time as _time
         self.render = render
         self.rate = chars_per_sec

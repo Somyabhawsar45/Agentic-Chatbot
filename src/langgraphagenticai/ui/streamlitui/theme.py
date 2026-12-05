@@ -1080,6 +1080,22 @@ section[data-testid="stSidebar"] .hist-group{ margin-top: 8px; }
 /* A message that is being answered: the old welcome screen (greyed out while Netra works) disappears
    instead of sitting faded under the answer. */
 .stMain [data-stale="true"]:is(:has(.hero), [class*="st-key-starter_btn_"], [class*="st-key-modechip_"], [class*="st-key-sample_pdf_btn"]){ display: none; }
+/* ...and the same the instant you press send (live_feel_js shows your message before the server does) */
+html.netra-sending .stMain :is([data-testid="stElementContainer"]:has(.hero), [class*="st-key-starter_btn_"], [class*="st-key-modechip_"], [class*="st-key-sample_pdf_btn"]){ display: none; }
+.netra-ghost{ padding: 0 1px; }
+
+/* Streamed answers (live_feel_js): letters that arrived but aren't revealed yet are invisible, and
+   the newest ones fade in, like ChatGPT / Claude */
+::highlight(nt-hide){ color: transparent; }
+::highlight(nt-f1){ color: rgba(232,232,234,.22); }
+::highlight(nt-f2){ color: rgba(232,232,234,.5); }
+::highlight(nt-f3){ color: rgba(232,232,234,.78); }
+
+/* No greying-out while the server works: the page stays crisp and the change simply lands */
+.stMain [data-stale="true"], [data-testid="stSidebar"] [data-stale="true"]{ opacity: 1 !important; transition: none !important; }
+/* every button answers your finger at once, even before the server replies */
+.stMain button, [data-testid="stSidebar"] button, [data-testid="stBottom"] button{ transition: transform .08s ease, background-color .15s ease, border-color .15s ease; }
+.stMain button:active, [data-testid="stSidebar"] button:active, [data-testid="stBottom"] button:active{ transform: scale(.97) !important; }
 
 /* Phones: the welcome screen fits above the message box with no scrolling */
 @media (max-width: 640px){

@@ -1,5 +1,6 @@
 import html
 import json
+import re
 import time
 import uuid
 
@@ -41,6 +42,162 @@ def thinking_html(label: str = "Thinking…") -> str:
     return ('<div class="thinking"><div class="thinking-row">'
             f'<span class="eye-ring">{eye_html(24, px=96)}</span>'
             f'<span class="thinking-label">{html.escape(label)}</span></div></div>')
+
+
+def live_feel_js() -> str:
+    """
+    Runs in the browser, so it doesn't wait on the server (which is a long way from most visitors):
+    * the moment you send, your message and Netra's thinking eye show up (a stand-in, replaced by
+      the real ones as soon as the server draws them; before this the page sat still for ~1.3 s);
+    * a streamed answer is revealed at the screen's own frame rate with a soft fade on the newest
+      letters, so it flows like ChatGPT / Claude instead of jumping a few words at a time whenever a
+      network packet lands. Text that has arrived but isn't shown yet is painted transparent with the
+      CSS Custom Highlight API (no change to the page's elements); browsers without it get the server's
+      pacing as before.
+    Use with st.html(..., unsafe_allow_javascript=True); the pop-mark span hides the element's box.
+    """
+    # the eye's picture is copied from the page in the browser instead of being sent with every rerun
+    ghost_ai = re.sub(r'src="data:[^"]*"', 'src=""', thinking_html())
+    return ('<span class="pop-mark"></span><script>(function(){\n'
+            # "<" escaped: tags inside a script made Streamlit's sanitizer drop the whole script
+            'var GHOST_AI = ' + json.dumps(ghost_ai).replace("<", "\\u003c").replace(">", "\\u003e") + ';\n' + _LIVE_FEEL_BODY + '\n})();</script>')
+
+
+_LIVE_FEEL_BODY = r"""
+if (window.__netraLive) return; window.__netraLive = true;
+var doc = document, root = doc.documentElement;
+var TAU = 0.25, MIN_RATE = 140, FADE = 30;      // catch up on what arrived in ~0.25 s; fade the last 30 letters
+var LIVE = '[class*="st-key-ai_msg_live_"], [class*="st-key-ai_msg_report_live_"]';
+
+function isStale(el){ return !!(el.closest && el.closest('[data-stale="true"]')); }
+function scriptState(){ var a = doc.querySelector('[data-testid="stApp"]'); return a ? a.getAttribute('data-test-script-state') : null; }
+
+/* ---------- your message shows the moment you send it ---------- */
+var ghost = null, info = null;
+function removeGhost(){
+  if (ghost) ghost.remove();
+  ghost = null; info = null; root.classList.remove('netra-sending');
+}
+function showGhost(text){
+  text = (text || '').trim();
+  if (!text || doc.querySelector('.netra-busy')) return;      // nothing typed, or an answer is being written
+  var host = doc.querySelector('[data-testid="stMainBlockContainer"]');
+  if (!host) return;
+  removeGhost();
+  ghost = doc.createElement('div'); ghost.className = 'netra-ghost';
+  var row = doc.createElement('div'); row.className = 'msg-user';
+  var bubble = doc.createElement('div'); bubble.className = 'bubble-user'; bubble.textContent = text;
+  row.appendChild(bubble); ghost.appendChild(row);
+  var ai = doc.createElement('div'); ai.className = 'st-key-ai_msg_ghost'; ai.innerHTML = GHOST_AI;
+  var eye = doc.querySelector('.netra-eye img'), img = ai.querySelector('img');
+  if (eye && img) img.src = eye.src; else if (img) img.remove();
+  ghost.appendChild(ai);
+  info = {bubbles: new Set(doc.querySelectorAll('.bubble-user')),
+          cards: new Set(doc.querySelectorAll('[class*="st-key-ai_msg_"]')),
+          alerts: new Set(doc.querySelectorAll('[data-testid="stAlert"]')),
+          started: Date.now(), ran: false, row: row};
+  root.classList.add('netra-sending');
+  host.appendChild(ghost);
+  requestAnimationFrame(function(){ if (ghost) ghost.scrollIntoView({block: 'end', behavior: 'smooth'}); });
+}
+function fresh(list, seen){
+  for (var i = 0; i < list.length; i++){
+    var el = list[i];
+    if (!seen.has(el) && !(ghost && ghost.contains(el)) && !isStale(el)) return true;
+  }
+  return false;
+}
+function checkGhost(){
+  if (!ghost) return;
+  var state = scriptState();
+  if (state === 'running') info.ran = true;
+  if (Date.now() - info.started > 30000 || (info.ran && state && state !== 'running')
+      || fresh(doc.querySelectorAll('[class*="st-key-ai_msg_"]'), info.cards)
+      || fresh(doc.querySelectorAll('[data-testid="stAlert"]'), info.alerts)){
+    removeGhost(); return;
+  }
+  // the real bubble is drawn: keep only the stand-in thinking eye under it
+  if (info.row.style.display !== 'none' && fresh(doc.querySelectorAll('.bubble-user'), info.bubbles)){
+    info.row.style.display = 'none';
+  }
+}
+doc.addEventListener('keydown', function(e){
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  var t = e.target;
+  if (t && t.tagName === 'TEXTAREA' && t.closest('[data-testid="stChatInput"]')) showGhost(t.value);
+}, true);
+doc.addEventListener('click', function(e){
+  var b = e.target && e.target.closest && e.target.closest('[data-testid="stChatInputSubmitButton"]');
+  if (!b || b.disabled) return;
+  var t = doc.querySelector('[data-testid="stChatInput"] textarea');
+  showGhost(t && t.value);
+}, true);
+
+/* ---------- answers flow in smoothly ---------- */
+var HL = !!(window.CSS && CSS.highlights && window.Highlight);
+var states = new WeakMap(), lastT = performance.now(), painted = false;
+function answerBox(card){
+  var boxes = card.querySelectorAll('[data-testid="stMarkdownContainer"]'), found = null;
+  for (var i = 0; i < boxes.length; i++){
+    var b = boxes[i];
+    if (b.querySelector('.thinking')) { states.delete(b); continue; }   // the answer starts over after it
+    if (!b.querySelector('.ai-head')) found = b;
+  }
+  return found;
+}
+function at(nodes, index){
+  var seen = 0;
+  for (var i = 0; i < nodes.length; i++){
+    var n = nodes[i].length;
+    if (index <= seen + n) return [nodes[i], index - seen];
+    seen += n;
+  }
+  var last = nodes[nodes.length - 1];
+  return [last, last.length];
+}
+function span(nodes, a, b, into){
+  if (b <= a) return;
+  var r = doc.createRange(), p = at(nodes, a), q = at(nodes, b);
+  r.setStart(p[0], p[1]); r.setEnd(q[0], q[1]); into.push(r);
+}
+function frame(now){
+  var dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000)); lastT = now;
+  try { checkGhost(); } catch (e) {}
+  if (HL) try {
+    var hide = [], f1 = [], f2 = [], f3 = [];
+    var cards = doc.querySelectorAll(LIVE);
+    for (var c = 0; c < cards.length; c++){
+      if (isStale(cards[c])) continue;
+      var box = answerBox(cards[c]);
+      if (!box) continue;
+      var nodes = [], total = 0, w = doc.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()){ nodes.push(w.currentNode); total += w.currentNode.length; }
+      if (!total) continue;
+      var s = states.get(box);
+      if (!s){ s = {shown: 0}; states.set(box, s); }
+      if (s.shown > total) s.shown = total;
+      var backlog = total - s.shown;
+      if (backlog > 0) s.shown = Math.min(total, s.shown + dt * Math.max(MIN_RATE, backlog / TAU));
+      var cut = Math.floor(s.shown);
+      if (cut >= total) continue;
+      span(nodes, cut, total, hide);
+      var third = FADE / 3;
+      span(nodes, Math.max(0, cut - third), cut, f1);
+      span(nodes, Math.max(0, cut - 2 * third), Math.max(0, cut - third), f2);
+      span(nodes, Math.max(0, cut - FADE), Math.max(0, cut - 2 * third), f3);
+    }
+    if (hide.length || painted){
+      CSS.highlights.set('nt-hide', new Highlight(...hide));
+      CSS.highlights.set('nt-f1', new Highlight(...f1));
+      CSS.highlights.set('nt-f2', new Highlight(...f2));
+      CSS.highlights.set('nt-f3', new Highlight(...f3));
+      painted = hide.length > 0;
+    }
+  } catch (e) { HL = false; try { CSS.highlights.clear(); } catch (e2) {} }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+"""
 
 
 def render_thinking(placeholder, label: str = "Thinking…"):
@@ -244,7 +401,7 @@ def stream_graph_answer(
 
     answer = ""
     fallback_answer = ""  # complete AIMessage from node output, if tokens didn't stream
-    typer = Typewriter(lambda text, done: placeholder.markdown(clean_markdown(text) + ("" if done else " ▌")))
+    typer = Typewriter(lambda text, done: placeholder.markdown(clean_markdown(text)))
     started = last_step = time.perf_counter()
     step_count = 0
     tools_used = []
@@ -369,7 +526,7 @@ def stream_llm_answer(llm, messages: list, card_key: str, extras_key: str = "tur
     st.container(key=extras_key)          # nothing goes here, but the layout matches every other answer
     stop = _show_stop_button()
     raw = ""
-    typer = Typewriter(lambda text, done: placeholder.markdown(clean_markdown(text) + ("" if done else " ▌")))
+    typer = Typewriter(lambda text, done: placeholder.markdown(clean_markdown(text)))
     try:
         for chunk in llm.stream(messages):
             text = chunk.content if isinstance(chunk.content, str) else ""
