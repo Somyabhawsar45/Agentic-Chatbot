@@ -73,7 +73,9 @@ def show_sent_message_early(slot, text: str):
     with slot.container():
         st.markdown(user_message_html(text), unsafe_allow_html=True)
         with st.container(key="ai_msg_early"):
-            st.markdown(AI_HEAD + thinking_html(), unsafe_allow_html=True)
+            # the eye on its own, like every answer: sharing one block pulled "Thinking…" off the left edge
+            st.markdown(AI_HEAD, unsafe_allow_html=True)
+            st.markdown(thinking_html(), unsafe_allow_html=True)
 
 
 def turn_mark_html(latest: bool) -> str:

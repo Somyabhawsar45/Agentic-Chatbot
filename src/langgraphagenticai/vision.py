@@ -100,7 +100,7 @@ def vision_llm(api_key: str):
     for i, (key, model) in enumerate(chain):
         extra = {"reasoning_format": "hidden"} if model.startswith("qwen/") else {}   # no <think> text
         llms.append(ChatGroq(api_key=key, model=model, streaming=True, temperature=0.3,
-                             max_retries=4 if i == len(chain) - 1 else 1, **extra))
+                             max_retries=4 if i == len(chain) - 1 else 0, **extra))   # see build_llm
     if len(llms) == 1:
         return llms[0]
     # a model that is retired, rate-limited, or refuses images (BadRequest) -> try the next one

@@ -131,7 +131,8 @@ def test_build_llm_chains_models_and_still_supports_tools(monkeypatch):
     llm = groqllm.build_llm("k1", "openai/gpt-oss-20b")
     assert isinstance(llm, RunnableWithFallbacks)
     assert [m.model_name for m in [llm.runnable, *llm.fallbacks]] == ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
-    assert llm.runnable.max_retries == 1 and llm.fallbacks[-1].max_retries == 6     # fail fast, last one patient
+    # a busy model hands over at once (no waiting out "try again in Xs"); only the last one is patient
+    assert llm.runnable.max_retries == 0 and llm.fallbacks[-1].max_retries == 6
 
     @tool
     def search(query: str) -> str:
