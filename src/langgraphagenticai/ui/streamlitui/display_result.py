@@ -47,9 +47,7 @@ def render_thinking(placeholder, label: str = "Thinking…"):
     placeholder.markdown(thinking_html(label), unsafe_allow_html=True)
 
 
-def render_user_message(content: str, image_name: str = None, thumb: str = None):
-    """Your message as a bubble on the right. An attached picture shows above the text, or, after a
-    reload (only its name is saved), as a small file chip."""
+def user_message_html(content: str, image_name: str = None, thumb: str = None) -> str:
     safe = html.escape(content or "").replace("\n", "<br>")
     picture = ""
     if thumb and thumb.startswith("data:image/"):
@@ -57,7 +55,46 @@ def render_user_message(content: str, image_name: str = None, thumb: str = None)
     elif image_name:
         picture = (f'<div class="bubble-file"><span class="material-symbols-outlined">image</span>'
                    f'{html.escape(image_name)}</div>')
-    st.markdown(f'<div class="msg-user"><div class="bubble-user">{picture}{safe}</div></div>', unsafe_allow_html=True)
+    return f'<div class="msg-user"><div class="bubble-user">{picture}{safe}</div></div>'
+
+
+def render_user_message(content: str, image_name: str = None, thumb: str = None):
+    """Your message as a bubble on the right. An attached picture shows above the text, or, after a
+    reload (only its name is saved), as a small file chip."""
+    st.markdown(user_message_html(content, image_name, thumb), unsafe_allow_html=True)
+
+
+def show_sent_message_early(slot, text: str):
+    """
+    The first message of a chat, shown the moment it is sent, with Netra 'thinking' under it. The
+    welcome screen is hidden straight away, and checking limits and getting the model ready can take
+    a few seconds on the live server: without this the page sat empty meanwhile.
+    """
+    with slot.container():
+        st.markdown(user_message_html(text), unsafe_allow_html=True)
+        with st.container(key="ai_msg_early"):
+            st.markdown(AI_HEAD + thinking_html(), unsafe_allow_html=True)
+
+
+def turn_mark_html(latest: bool) -> str:
+    """Hidden marker at the end of an answer; the CSS shows the newest answer's actions all the time."""
+    return f'<span class="turn-mark{" turn-latest" if latest else ""}"></span>'
+
+
+def render_turn_extras(extras: dict, answer: str):
+    """An earlier answer's trace line, page chips and web sources, drawn the same way as when it was written."""
+    trace = extras.get("trace")
+    if trace:
+        with st.status(trace["label"], state="complete", expanded=False):
+            st.markdown(timeline_html(trace["lines"]), unsafe_allow_html=True)
+    render_pdf_citations(extras.get("pdf") or [], answer)
+    render_sources(extras.get("web") or [])
+
+
+def _slim_sources(results: list) -> list:
+    """What an answer's sources need to be drawn again later (kept small: it stays in the session)."""
+    return [{"title": r.get("title"), "url": r.get("url"), "content": (r.get("content") or "")[:400]}
+            for r in unique_sources(results)[:8]]
 
 
 # =====================================================================
@@ -85,6 +122,20 @@ def _keep_partial(text: str):
 
 def _drop_partial():
     st.session_state.pop("partial_answer", None)
+
+
+MAX_TURN_EXTRAS = 300
+
+
+def _turn_extras() -> dict:
+    """
+    "conversation:index" -> what was shown under that answer (trace, page chips, web sources), so it
+    still shows after the next message. Kept for this browser session; the oldest are dropped.
+    """
+    extras = st.session_state.setdefault("turn_extras", {})
+    while len(extras) > MAX_TURN_EXTRAS:
+        extras.pop(next(iter(extras)))
+    return extras
 
 
 # =====================================================================
@@ -154,6 +205,8 @@ def stream_graph_answer(
     show_trace: bool = False,
     card_key: str = "ai_msg_live",
     status: str = "Thinking…",
+    extras_key: str = "turnextra_live",
+    extras: dict = None,
 ) -> str:
     """
     Runs the graph and types the assistant's answer out token by token, inside
@@ -165,7 +218,9 @@ def stream_graph_answer(
     - "updates" stream mode gives each node's output as it finishes. It drives
       the live execution trace, collects web sources / PDF citations (shown once,
       under the answer) and notices when the graph pauses for human review.
-    Returns the final answer text ("" if the run paused or failed).
+    Returns the final answer text ("" if the run paused or failed). What was shown under it (trace,
+    page chips, web sources) goes into `extras`, so the answer can be drawn the same way later.
+    The layout (busy marker, card, extras row) matches DisplayResultStreamlit._render_assistant.
     (Deep Research and AI News don't use this: they run as background jobs, see jobs.py.)
     """
     busy = st.empty()
@@ -179,8 +234,9 @@ def stream_graph_answer(
         st.markdown(AI_HEAD, unsafe_allow_html=True)
         placeholder = st.empty()
         render_thinking(placeholder, status)
-    # the trace sits UNDER the answer (a small "✓ 3 steps · 2.5s" line next to the actions)
-    trace = st.status("Agent trace", expanded=False) if show_trace else None
+    # under the answer: the trace (a small "✓ 3 steps · 2.5s" line), then page chips and web sources
+    extras_row = st.container(key=extras_key)
+    trace = extras_row.status("Agent trace", expanded=False) if show_trace else None
     trace_box = trace.empty() if trace is not None else None
     stop = _show_stop_button()
 
@@ -271,26 +327,34 @@ def stream_graph_answer(
     stop.empty()
     _drop_partial()
     elapsed = time.perf_counter() - started
+    trace_label = None
     if trace is not None:
         if paused:
             trace.update(label=f"Plan ready · {elapsed:.1f}s · waiting for your approval", state="complete")
         else:
             used = f" · used {', '.join(dict.fromkeys(tools_used))}" if tools_used else " · no tools needed"
             steps = f"{step_count} step{'' if step_count == 1 else 's'}"
-            trace.update(label=f"Agent trace · {steps} · {elapsed:.1f}s{used}",
-                         state="complete", expanded=False)
+            trace_label = f"Agent trace · {steps} · {elapsed:.1f}s{used}"
+            trace.update(label=trace_label, state="complete", expanded=False)
 
     if not answer:
         slot.empty()
         return ""
     placeholder.markdown(clean_markdown(answer))
     if show_sources:
-        render_pdf_citations(pdf_citations, answer)
-        render_sources(web_results)
+        with extras_row:
+            render_pdf_citations(pdf_citations, answer)
+            render_sources(web_results)
+    if extras is not None:
+        extras.update(
+            trace={"label": trace_label, "lines": list(trace_lines)} if trace_label else None,
+            pdf=dedupe_citations(pdf_citations) if show_sources else [],
+            web=_slim_sources(web_results) if show_sources else [],
+        )
     return answer
 
 
-def stream_llm_answer(llm, messages: list, card_key: str) -> str:
+def stream_llm_answer(llm, messages: list, card_key: str, extras_key: str = "turnextra_live") -> str:
     """Like stream_graph_answer, for one direct model call (questions about a picture)."""
     busy = st.empty()
     busy.markdown(BUSY_HTML, unsafe_allow_html=True)
@@ -299,6 +363,7 @@ def stream_llm_answer(llm, messages: list, card_key: str) -> str:
         st.markdown(AI_HEAD, unsafe_allow_html=True)
         placeholder = st.empty()
         render_thinking(placeholder, "Looking at your picture…")
+    st.container(key=extras_key)          # nothing goes here, but the layout matches every other answer
     stop = _show_stop_button()
     raw = ""
     typer = Typewriter(lambda text, done: placeholder.markdown(clean_markdown(text) + ("" if done else " ▌")))
@@ -485,16 +550,46 @@ class DisplayResultStreamlit:
     def _persist(self, role: str, content: str) -> int:
         st.session_state.chat_history.append((role, content))
         db_utils.add_message(st.session_state.current_conversation_id, role, content)
-        return len(st.session_state.chat_history) - 1
+        index = len(st.session_state.chat_history) - 1
+        # sources of an earlier answer that used this place in the chat (before an Edit / Regenerate)
+        _turn_extras().pop(f"{st.session_state.current_conversation_id}:{index}", None)
+        return index
 
-    def _persist_answer(self, answer: str):
-        """Save the assistant answer, remember its LangSmith run id, show its action row."""
+    def _persist_answer(self, answer: str, extras: dict = None) -> int:
+        """Save the assistant answer, its sources and its LangSmith run id. Returns its index (-1: none)."""
         if not answer:
-            return
+            return -1
         index = self._persist("assistant", answer)
+        key = f"{st.session_state.current_conversation_id}:{index}"
+        if extras:
+            _turn_extras()[key] = extras
         if self._last_run_id:
-            st.session_state.run_ids[f"{st.session_state.current_conversation_id}:{index}"] = self._last_run_id
-        self._render_actions(answer, index)
+            st.session_state.run_ids[key] = self._last_run_id
+        return index
+
+    def _answer_turn(self, write) -> str:
+        """
+        Writes a new answer with exactly the layout _render_assistant draws it with later: one
+        `turn_N` box holding [card + extras row] [action row] [marker]. Streamlit matches page parts by
+        their place, so when the next message is sent, every part of this answer is redrawn in place
+        and nothing from it is left behind under the new answer. The action row and marker places are
+        taken before writing starts, so an older answer's row (Regenerate) can't linger there either.
+
+        `write(extras_key, extras)` streams the answer into the current container and returns it.
+        """
+        index = len(st.session_state.chat_history)
+        extras = {}
+        with st.container(key=f"turn_{index}"):
+            head = st.container(key=f"turnhead_{index}")
+            actions_slot, mark_slot = st.empty(), st.empty()
+            with head:
+                answer = write(f"turnextra_{index}", extras)
+            saved = self._persist_answer(answer, extras)
+            if saved >= 0:
+                with actions_slot.container():
+                    self._render_actions(answer, saved)
+                mark_slot.markdown(turn_mark_html(latest=True), unsafe_allow_html=True)
+        return answer
 
     def _next_card_key(self) -> str:
         # unique per stream (a research run can stream twice in one rerun: pause + auto-approve);
@@ -512,21 +607,26 @@ class DisplayResultStreamlit:
         # one wrapper per answer, so its action toolbar can show up when you hover the answer
         # (while a new answer is being written below, this one is no longer the latest)
         latest = index == len(st.session_state.chat_history) - 1 and not self.user_message
-        # the key stays the same whether or not this is the newest answer: renaming it when a new
-        # message is sent made Streamlit rebuild the answer, and on the slower live server its old
-        # Copy / Share row lingered under the new answer while that was being written
+        # the same layout as _answer_turn wrote it (keys and places), so redrawing an answer when the
+        # next message is sent changes nothing on screen and leaves nothing of it behind
+        extras = _turn_extras().get(f"{st.session_state.current_conversation_id}:{index}") or {}
         with st.container(key=f"turn_{index}"):
-            with st.container(key=f"ai_msg_{'report_' if is_report else ''}{index}"):
-                st.markdown(AI_HEAD, unsafe_allow_html=True)
-                if is_report:
-                    st.markdown(report_header_html(content, sources=len(sources)), unsafe_allow_html=True)
-                st.markdown(clean_markdown(content))
-            if sources:
-                render_sources(sources)
-            self._render_actions(content, index)
+            with st.container(key=f"turnhead_{index}"):
+                st.empty()                       # where the "working" marker sits while an answer is written
+                with st.container(key=f"ai_msg_{'report_' if is_report else ''}{index}"):
+                    st.markdown(AI_HEAD, unsafe_allow_html=True)
+                    if is_report:
+                        st.markdown(report_header_html(content, sources=len(sources)), unsafe_allow_html=True)
+                    st.markdown(clean_markdown(content))
+                with st.container(key=f"turnextra_{index}"):
+                    if sources:
+                        render_sources(sources)
+                    elif extras:
+                        render_turn_extras(extras, content)
+            with st.empty().container():         # the same wrapper _answer_turn puts the actions in
+                self._render_actions(content, index)
             # last, so nothing above it moves; the CSS shows the newest answer's actions all the time
-            st.markdown(f'<span class="turn-mark{" turn-latest" if latest else ""}"></span>',
-                        unsafe_allow_html=True)
+            st.markdown(turn_mark_html(latest), unsafe_allow_html=True)
 
     def _render_actions(self, content: str, index: int):
         cid = st.session_state.current_conversation_id
@@ -538,9 +638,12 @@ class DisplayResultStreamlit:
                           and index > 0 and history[index - 1][0] == "user")
         with st.container(key=f"msgactions_{index}", horizontal=True, vertical_alignment="center", gap="small"):
             st.html(copy_button_html(content, f"{cid}-{index}"), width="content", unsafe_allow_javascript=True)
-            if can_regenerate:
-                st.button("Regenerate", icon=":material/refresh:", key=f"regen_{cid}_{index}",
-                          help="Write this answer again", on_click=_regenerate, args=(cid, index, self.usecase))
+            # Always the same three parts. When this stops being the newest answer, Regenerate is
+            # switched off and hidden (theme.py) rather than left out: leaving it out moved Share one
+            # place and a second Share showed while the next answer was written.
+            st.button("Regenerate", icon=":material/refresh:", help="Write this answer again",
+                      key=f"regen_{cid}_{index}", disabled=not can_regenerate,
+                      on_click=_regenerate if can_regenerate else None, args=(cid, index, self.usecase))
             self._render_share(cid, index, content)
             if self.usecase in REPORT_MODES:
                 st.download_button(
@@ -760,7 +863,8 @@ class DisplayResultStreamlit:
         """Show + save the user's message. False if there is no new message."""
         if not self.user_message:
             return False
-        render_user_message(self.user_message)
+        with st.container(key=f"usermsg_{len(st.session_state.chat_history)}"):   # as _render_user draws it
+            render_user_message(self.user_message)
         self._ensure_conversation(self.user_message)
         self._persist("user", self.user_message)
         return True
@@ -787,11 +891,11 @@ class DisplayResultStreamlit:
         remembered = self.graph.get_state(config).values.get("messages")
         new_messages = [HumanMessage(content=self.user_message)] if remembered else self._history_as_messages()
 
-        answer = stream_graph_answer(
+        self._answer_turn(lambda extras_key, extras: stream_graph_answer(
             self.graph, {"messages": new_messages}, answer_nodes={"agent"}, config=config,
             show_sources=show_sources, show_trace=show_trace, card_key=self._next_card_key(), status=status,
-        )
-        self._persist_answer(answer)
+            extras_key=extras_key, extras=extras,
+        ))
 
     def _run_vision(self):
         """A picture came with the message: a vision model answers, with the chat so far as context."""
@@ -801,7 +905,8 @@ class DisplayResultStreamlit:
         cid = st.session_state.current_conversation_id
         index = len(st.session_state.chat_history)
         st.session_state.setdefault("msg_images", {})[f"{cid}:{index}"] = image   # thumbnail + resend
-        render_user_message(question, image["name"], image["thumb"])
+        with st.container(key=f"usermsg_{index}"):
+            render_user_message(question, image["name"], image["thumb"])
         self._persist("user", vision.with_image_note(question, image["name"]))
 
         system = SystemMessage(content=(
@@ -815,9 +920,9 @@ class DisplayResultStreamlit:
             {"type": "text", "text": question},
             {"type": "image_url", "image_url": {"url": image["uri"]}},
         ])
-        answer = stream_llm_answer(vision.vision_llm(self.api_key), [system] + past + [current],
-                                   card_key=self._next_card_key())
-        self._persist_answer(answer)
+        self._answer_turn(lambda extras_key, extras: stream_llm_answer(
+            vision.vision_llm(self.api_key), [system] + past + [current],
+            card_key=self._next_card_key(), extras_key=extras_key))
         if self.usecase in AGENT_MODES:
             # the agent picks this exchange up from the saved chat on its next turn
             from src.langgraphagenticai.memory.checkpointer import delete_thread
@@ -852,12 +957,12 @@ class DisplayResultStreamlit:
             return
         if not self._start_turn():
             return
-        answer = stream_graph_answer(
-            self.graph, {"messages": self._history_as_messages()}, answer_nodes={"pdf_rag"},
+        history = self._history_as_messages()
+        self._answer_turn(lambda extras_key, extras: stream_graph_answer(
+            self.graph, {"messages": history}, answer_nodes={"pdf_rag"},
             config=self._run_config(), show_sources=True, card_key=self._next_card_key(),
-            status="Reading your document…",
-        )
-        self._persist_answer(answer)
+            status="Reading your document…", extras_key=extras_key, extras=extras,
+        ))
 
     def _run_deep_research(self):
         from langgraph.types import Command

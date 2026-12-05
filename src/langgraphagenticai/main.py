@@ -6,7 +6,7 @@ from src.langgraphagenticai.ui.streamlitui.loadui import LoadStreamlitUI
 from src.langgraphagenticai.ui.streamlitui.components import CHAT_BOX_PLACEHOLDER
 from src.langgraphagenticai.LLMS.groqllm import GroqLLM
 from src.langgraphagenticai.graph.graph_builder import GraphBuilder
-from src.langgraphagenticai.ui.streamlitui.display_result import DisplayResultStreamlit
+from src.langgraphagenticai.ui.streamlitui.display_result import DisplayResultStreamlit, show_sent_message_early
 from src.langgraphagenticai.database import db_utils
 from src.langgraphagenticai.settings import (daily_message_limit, global_daily_limit, guest_message_limit,
                                              research_daily_limit)
@@ -204,12 +204,37 @@ def _run_chat(user_input: dict):
             image = st.session_state.pop("pending_image", None) if usecase_now in IMAGE_USECASES else None
         st.session_state.pop("pending_image", None)
 
+    # The first message of a chat shows at once (limits and the model can take a few seconds to get
+    # ready on the live server). The slot is always made, so the page keeps the same layout every run.
+    early = st.empty()
+    if user_message and not st.session_state.get("chat_history"):
+        show_sent_message_early(early, user_message)
+    try:
+        graph_or_none = _setup_graph(user_input, user_message)
+    finally:
+        early.empty()
+    if graph_or_none is None:
+        return
+    usecase, graph, user_message = graph_or_none
+
+    # ---------------- RENDER OUTPUT ----------------
+    DisplayResultStreamlit(
+        usecase=usecase,
+        graph=graph,
+        user_message=user_message,
+        image=image if user_message else None,
+        api_key=user_input.get("GROQ_API_KEY"),
+    ).display_result_on_ui()
+
+
+def _setup_graph(user_input: dict, user_message):
+    """Checks keys and limits and gets the graph. Returns (usecase, graph, user_message) or None."""
     # ---------------- MODEL & GRAPH SETUP ----------------
     try:
         usecase = user_input.get("selected_usecase")
         if not usecase:
             st.error("No use case selected.")
-            return
+            return None
 
         # Don't build/cache a graph without the keys it needs, but still show the saved
         # conversation: reading an old report shouldn't require an API key.
@@ -222,7 +247,7 @@ def _run_chat(user_input: dict):
             st.info(missing)
             if st.session_state.get("chat_history"):
                 DisplayResultStreamlit(usecase=usecase, graph=None, user_message=None).display_result_on_ui()
-            return
+            return None
 
         reason = limit_reached(user_input) if user_message else None
         if reason:
@@ -240,16 +265,8 @@ def _run_chat(user_input: dict):
 
     except Exception as e:
         st.error(f"Setup failed: {e}")
-        return
-
-    # ---------------- RENDER OUTPUT ----------------
-    DisplayResultStreamlit(
-        usecase=usecase,
-        graph=graph,
-        user_message=user_message,
-        image=image if user_message else None,
-        api_key=user_input.get("GROQ_API_KEY"),
-    ).display_result_on_ui()
+        return None
+    return usecase, graph, user_message
 
 
 # ---------------- STREAMLIT ENTRY ----------------

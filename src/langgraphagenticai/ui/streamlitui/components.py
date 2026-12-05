@@ -166,10 +166,16 @@ def favicon_html(url: str) -> str:
 
 
 def source_pills_html(results: list, limit: int = 8) -> str:
-    """Stacked site icons with a count, then one pill per source (icon + domain) linking to it."""
+    """Stacked site icons with a count, then one pill per website (icon + domain) linking to it.
+    Two pages from the same site share one pill (the count still says how many pages were used)."""
     sources = unique_sources(results)
+    first_per_site, sites = [], set()
+    for r in sources:
+        if get_domain(r["url"]) not in sites:
+            sites.add(get_domain(r["url"]))
+            first_per_site.append(r)
     pills = []
-    for r in sources[:limit]:
+    for r in first_per_site[:limit]:
         url = html.escape(r["url"], quote=True)
         title = html.escape(r.get("title") or get_domain(r["url"]), quote=True)
         domain = html.escape(get_domain(r["url"]))
@@ -400,20 +406,27 @@ def cited_pages(answer: str) -> set:
     return pages
 
 
+CITE_CHIP_LIMIT = 24     # theme.py has a "show quote N" rule for each chip up to this many
+
+
 def _chip(c: dict, extra_class: str = "") -> str:
+    # a label around a hidden checkbox: tapping the chip opens (and closes) its quote
+    return (f'<label class="cite-chip{extra_class}"><input type="checkbox">'
+            '<span class="cite-tag"><span class="material-symbols-outlined">description</span>'
+            f'{_page_label(c.get("page"))}</span></label>')
+
+
+def _quote(c: dict) -> str:
     quote = html.escape(clean_snippet(c.get("text", ""), max_len=320))
     source = html.escape(c.get("source") or "")
-    return (f'<details class="cite-chip{extra_class}"><summary>'
-            '<span class="material-symbols-outlined">description</span>'
-            f'{_page_label(c.get("page"))}</summary>'
-            f'<div class="cite-pop">“{quote}”<div class="cite-src">{source}</div></div></details>')
+    return f'<div class="cite-pop">“{quote}”<div class="cite-src">{source}</div></div>'
 
 
 def citation_chips_html(citations: list, answer: str = "") -> str:
     """
-    'p. 7' chips under a PDF answer; clicking one opens the exact quoted passage. The pages the
-    answer actually cites come first; the other pages Netra looked at follow, quieter, under
-    "Also checked".
+    'p. 7' chips under a PDF answer; tapping one opens the exact quoted passage UNDER the whole row
+    of chips (so the chips stay in place). The pages the answer actually cites come first; the other
+    pages Netra looked at follow, quieter, under "Also checked".
     """
     unique = dedupe_citations(citations)
     if not unique:
@@ -422,14 +435,14 @@ def citation_chips_html(citations: list, answer: str = "") -> str:
     cited = cited_pages(answer)
     is_cited = lambda c: str(c.get("page")).isdigit() and int(c["page"]) in cited   # noqa: E731
     used = [c for c in unique if is_cited(c)]
-    if not used:      # the answer names no page we retrieved: show them all, as before
-        return ('<div class="cite-row"><span class="src-label">From your PDF</span>'
-                + "".join(_chip(c) for c in unique) + "</div>")
-    others = [c for c in unique if not is_cited(c)]
+    others = [c for c in unique if not is_cited(c)] if used else []
+    used = (used or unique)[:CITE_CHIP_LIMIT]          # no page named in the answer: show them all
+    others = others[:max(0, CITE_CHIP_LIMIT - len(used))]
     row = '<div class="cite-row"><span class="src-label">From your PDF</span>' + "".join(_chip(c) for c in used)
     if others:
         row += '<span class="src-label cite-also-label">Also checked</span>' + "".join(_chip(c, " also") for c in others)
-    return row + "</div>"
+    # the quotes, in the same order as the chips: quote N shows when chip N is ticked (theme.py)
+    return row + '<div class="cite-pops">' + "".join(_quote(c) for c in used + others) + "</div></div>"
 
 
 # =====================================================================

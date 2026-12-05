@@ -49,6 +49,29 @@ def test_source_pills_dedupe_icons_escape_and_drop_unsafe_links():
     assert c.source_pills_html([]) == ""
 
 
+def test_two_pages_from_one_site_share_a_pill():
+    results = [{"title": "A", "url": "https://massive.com/a"}, {"title": "B", "url": "https://www.massive.com/b"},
+               {"title": "C", "url": "https://espn.com/c"}]
+    out = c.source_pills_html(results)
+    assert out.count('class="src-pill"') == 2 and "3 sources" in out     # the count still says 3 pages
+    assert out.index("massive.com/a") < out.index("espn.com/c") and "massive.com/b" not in out
+
+
+def test_citation_quotes_open_under_the_whole_chip_row():
+    cites = [{"page": p, "text": f"passage {p}", "source": "r.pdf"} for p in (1, 2, 4)]
+    out = c.citation_chips_html(cites, "Grew (p. 2).")
+    assert out.count('<input type="checkbox">') == 3 == out.count('class="cite-pop"')
+    # every chip comes before every quote, and quote N belongs to chip N
+    assert out.rindex("</label>") < out.index('class="cite-pops"')
+    pops = out[out.index('class="cite-pops"'):]
+    assert pops.index("passage 2") < pops.index("passage 1") < pops.index("passage 4")   # same order as the chips
+    from src.langgraphagenticai.ui.streamlitui.theme import CSS
+    rule = ".cite-row:has(> label:nth-of-type({0}) input:checked) > .cite-pops > .cite-pop:nth-child({0})"
+    assert rule.format(1) in CSS and rule.format(c.CITE_CHIP_LIMIT) in CSS
+    many = [{"page": p, "text": f"t{p}", "source": "r.pdf"} for p in range(1, 40)]
+    assert c.citation_chips_html(many).count("<label") == c.CITE_CHIP_LIMIT
+
+
 def test_citation_chips_sorted_by_page_with_escaped_quotes():
     cites = [
         {"page": 7, "text": "Audit chair is Meera Iyer.", "source": "r.pdf"},
