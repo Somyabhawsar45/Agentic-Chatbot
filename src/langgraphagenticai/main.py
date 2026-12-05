@@ -104,12 +104,13 @@ def load_langgraph_agenticai_app():
         st.error("Failed to load UI inputs.")
         return
 
-    _run_chat(user_input)
+    _run_chat(user_input, ui.finish_sidebar)
+    ui.finish_sidebar()   # already done unless the run ended early
     # a chat created during this run (first message) appears in the sidebar right away
     ui.render_history(final=True)
 
 
-def _message_from_input(value, user_input: dict):
+def _message_from_input(value, user_input: dict, finish_sidebar=lambda: None):
     """Typed text, plus the transcript of a voice note if one was recorded."""
     if value is None:
         return None
@@ -117,6 +118,7 @@ def _message_from_input(value, user_input: dict):
     audio = getattr(value, "audio", None)
     if not audio:
         return text or None
+    finish_sidebar()   # Settings there hold the API key the transcription needs
     from src.langgraphagenticai import voice
     from src.langgraphagenticai.LLMS.groqllm import builtin_key_pool
     key = user_input.get("GROQ_API_KEY")
@@ -134,8 +136,10 @@ def _message_from_input(value, user_input: dict):
     return voice.combine(text, spoken)
 
 
-def _run_chat(user_input: dict):
-    """Read the user's message, build the graph for the selected mode and render the conversation."""
+def _run_chat(user_input: dict, finish_sidebar=lambda: None):
+    """Read the user's message, build the graph for the selected mode and render the conversation.
+    finish_sidebar draws the slow part of the sidebar (and sets the API keys); it runs once the sent
+    message is on screen."""
     # ---------------- USER MESSAGE ----------------
     user_message = None
     image = None    # a picture attached to this message: {"uri", "thumb", "name"}
@@ -193,7 +197,7 @@ def _run_chat(user_input: dict):
                     st.warning(str(e))
         else:
             value = st.chat_input(CHAT_BOX_PLACEHOLDER, accept_audio=True)
-        user_message = _message_from_input(value, user_input)
+        user_message = _message_from_input(value, user_input, finish_sidebar)
         if image is not None and not user_message:
             user_message = vision.DEFAULT_QUESTION   # a picture on its own: describe it
 
@@ -210,6 +214,7 @@ def _run_chat(user_input: dict):
     if user_message and not st.session_state.get("chat_history"):
         show_sent_message_early(early, user_message)
     try:
+        finish_sidebar()   # the database work waits until the message shows
         graph_or_none = _setup_graph(user_input, user_message)
     finally:
         early.empty()

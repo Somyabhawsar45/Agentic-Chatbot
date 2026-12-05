@@ -50,12 +50,13 @@ def _retryable_errors() -> tuple:
 def build_llm(api_key: str, model: str):
     """
     One model, or a chain that moves on to the next key/model the moment one fails with a
-    retryable error. Earlier links retry once (fail fast); the last one retries patiently and
-    honours Groq's "try again in Xs" wait (Deep Research bursts often need that).
+    retryable error. Earlier links don't retry at all: a retry waits out Groq's "try again in Xs"
+    (often 15-40 s), which left people staring at "Reading sources…" while another key or model
+    had room right away. Only the last one retries patiently (Deep Research bursts need that).
     """
     chain = candidate_chain(api_key, model)
     llms = [
-        ChatGroq(api_key=key, model=name, streaming=True, max_retries=6 if i == len(chain) - 1 else 1)
+        ChatGroq(api_key=key, model=name, streaming=True, max_retries=6 if i == len(chain) - 1 else 0)
         for i, (key, name) in enumerate(chain)
     ]
     if len(llms) == 1:

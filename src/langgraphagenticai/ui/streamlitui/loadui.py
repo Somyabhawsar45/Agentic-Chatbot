@@ -235,20 +235,34 @@ class LoadStreamlitUI:
             st.toast(st.session_state.pending_toast)
             st.session_state.pending_toast = None
 
-        # ---------------- SIDEBAR ----------------
+        # ---------------- SIDEBAR (the quick part) ----------------
         with st.sidebar:
             self._render_logo()
             self._render_new_chat()
             self._render_usecase_nav()
-            self._history_slot = st.empty()  # filled below, refreshed by render_history(final=True)
-            self._render_account_menu()      # account card -> memory + sign out
+            self._history_slot = st.empty()  # filled by finish_sidebar, refreshed by render_history(final=True)
         self._history_signature = None
-        self.render_history()
+        self._sidebar_done = False
 
         # ---------------- TOP BAR (main area) ----------------
         self._render_topbar()
 
         return self.user_controls
+
+    def finish_sidebar(self):
+        """
+        The account card (with Settings and the API keys) and the chat list. They read the database,
+        a network round trip each on the live server, so main.py calls this only once the sent message
+        is on screen: before, a first message left the page blank for about a second. The sidebar is
+        its own part of the page, so drawing it later keeps the same order there and moves nothing
+        in the chat. Safe to call more than once.
+        """
+        if self._sidebar_done:
+            return
+        self._sidebar_done = True
+        with st.sidebar:
+            self._render_account_menu()      # account card -> memory + sign out; sets the API keys
+        self.render_history()
 
     # ------------------------------------------------------------------
     def _render_logo(self):
