@@ -140,5 +140,3 @@ server_metadata_url = "https://accounts.google.com/.well-known/openid-configurat
 
 ## 📄 License
 MIT
-
-<p align="center"><sub>If Netra helped you, a ⭐ means a lot.</sub></p>
