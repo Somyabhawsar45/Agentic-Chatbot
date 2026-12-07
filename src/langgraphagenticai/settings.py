@@ -31,14 +31,6 @@ KNOWN_KEYS = [
     "SIGNUPS_PER_IP_PER_HOUR", # new accounts per network per hour (default 10)
     "SIGNUPS_PER_DAY",         # new accounts per day for the whole app (default 150)
     "LOGIN_ATTEMPTS",          # wrong passwords before a username is locked for 15 minutes (default 5)
-    "BROWSER_AGENT",           # 1 = show the "Browse for me" mode (a real browser Netra drives)
-    "BROWSER_MODE",            # local (a browser on this computer, default) | remote (a hosted browser)
-    "BROWSER_CDP_URL",         # remote mode: the hosted browser's ws:// or wss:// address
-    "BROWSER_CHANNEL",         # local mode: chrome (default) | msedge | chromium (Playwright's own)
-    "BROWSER_HEADLESS",        # 1 = no browser window (local mode)
-    "BROWSER_MAX_STEPS",       # browser actions per question (default 15)
-    "BROWSER_BLOCKED_SITES",   # domains Netra never opens, comma-separated
-    "BROWSER_IDLE_MINUTES",    # an unused browser closes after this long (default 10)
     "LANGSMITH_TRACING",
     "LANGSMITH_API_KEY",
     "LANGSMITH_PROJECT",
@@ -86,16 +78,6 @@ def research_daily_limit(guest: bool = False) -> int:
 def max_background_runs() -> int:
     """How many Deep Research / News runs may work at the same time; the rest wait in line."""
     return _int_env("MAX_BACKGROUND_RUNS", 3, minimum=1)
-
-
-def browser_agent_enabled() -> bool:
-    """The "Browse for me" mode is shown only where BROWSER_AGENT=1 (for now: on your own computer)."""
-    return os.environ.get("BROWSER_AGENT", "").strip().lower() in ("1", "true", "yes")
-
-
-def browser_max_steps() -> int:
-    """Browser actions (open, click, type, scroll…) per question before Netra must answer."""
-    return _int_env("BROWSER_MAX_STEPS", 15, minimum=1)
 
 
 def guest_message_limit() -> int:

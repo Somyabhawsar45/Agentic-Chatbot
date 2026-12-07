@@ -28,8 +28,7 @@ def get_cached_graph(usecase: str, groq_model: str, groq_api_key: str, tavily_ap
         "selected_llm": "Groq",
         "selected_groq_model": groq_model,
         "GROQ_API_KEY": groq_api_key,
-        # long runs wait out rate limits: Deep Research, and Browse for me (up to 15 model calls in a row)
-        "patient": usecase in ("Deep Research", "Browser Agent"),
+        "patient": usecase == "Deep Research",   # only long research runs wait out rate limits
     })
     model = llm_config.get_llm_model()
     writer = None

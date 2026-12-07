@@ -1,4 +1,0 @@
-# "Browse for me" mode (BROWSER_AGENT=1): Netra drives a real browser through Playwright.
-# Local mode uses the Google Chrome already on the computer (no browser download needed).
-# Remote mode (BROWSER_MODE=remote) only needs this package: the browser runs at a hosted service.
-playwright>=1.49

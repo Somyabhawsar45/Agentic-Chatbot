@@ -49,29 +49,6 @@ class GraphBuilder:
 
         self.checkpointer = get_checkpointer()
 
-    def browser_agent_build_graph(self, tools: list = None):
-        """
-        "Browse for me": an agent that works a real browser, one action per step:
-
-            START -> agent --(tool call?)--> tools -> agent -> ... -> END
-
-        Up to BROWSER_MAX_STEPS actions per question, then it must answer. The checkpointer keeps the
-        conversation, so follow-ups ("now open the second one") work in the same browser.
-        """
-        from src.langgraphagenticai.nodes.browser_agent_node import BrowserAgentNode
-        from src.langgraphagenticai.browser.tools import make_browser_tools
-        from src.langgraphagenticai.memory.checkpointer import get_checkpointer
-
-        tools = tools if tools is not None else make_browser_tools()
-        agent = BrowserAgentNode(self.llm, tools)
-        self.graph_builder.add_node("agent", agent.process)
-        self.graph_builder.add_node("tools", create_tool_node(tools))
-        self.graph_builder.add_edge(START, "agent")
-        self.graph_builder.add_conditional_edges("agent", tools_condition)
-        self.graph_builder.add_edge("tools", "agent")
-
-        self.checkpointer = get_checkpointer()
-
     def basic_chatbot_build_graph(self):
         """
         Builds a basic chatbot graph using LangGraph.
@@ -197,7 +174,5 @@ class GraphBuilder:
             self.ai_news_builder_graph()
         if usecase == "Chat with PDF":
             self.pdf_rag_build_graph(conversation_id)
-        if usecase == "Browser Agent":
-            self.browser_agent_build_graph()
 
         return self.graph_builder.compile(checkpointer=self.checkpointer)

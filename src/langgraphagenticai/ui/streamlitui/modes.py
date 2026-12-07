@@ -1,5 +1,4 @@
 """Everything the UI shows about each mode, in one place."""
-from src.langgraphagenticai.settings import browser_agent_enabled
 
 # internal value -> display info
 MODES = {
@@ -54,33 +53,15 @@ MODES = {
             ("payments", "How UPI changed payments in India"),
         ],
     },
-    "Browser Agent": {
-        "icon": "ads_click",
-        "label": "Browse for me",
-        "caps": [("ads_click", "Clicks and types for you"), ("photo_camera", "A screenshot of every step"),
-                 ("shield", "Never pays or signs in")],
-        "tagline": "Give Netra a task and watch it work a real browser: it opens sites, clicks, types and reads, "
-                   "then reports back with links.",
-        "starters": [
-            ("menu_book", "On books.toscrape.com, find the 3 cheapest travel books and compare them"),
-            ("format_quote", "Go to quotes.toscrape.com and find 3 quotes by Albert Einstein"),
-            ("newspaper", "Open news.ycombinator.com and tell me the top 5 stories right now"),
-            ("public", "Open Wikipedia and summarize today's featured article"),
-        ],
-    },
 }
 
-# "Browse for me" drives a real browser, so it only shows where BROWSER_AGENT=1 (your own computer for now).
-NAV_ORDER = (["Basic Chatbot", "Chatbot With Web", "Chat with PDF", "Deep Research"]
-             + (["Browser Agent"] if browser_agent_enabled() else []))
+NAV_ORDER = ["Basic Chatbot", "Chatbot With Web", "Chat with PDF", "Deep Research"]
 
 # Modes that were removed: their old chats open in the mode that replaced them.
 LEGACY_MODES = {"Netra Agent": "Basic Chatbot", "AI News": "Chatbot With Web"}
-if not browser_agent_enabled():
-    LEGACY_MODES["Browser Agent"] = "Chatbot With Web"
 
-# Chat, Web Search and Browse for me run a tool-using agent with LangGraph memory per chat (checkpointer).
-AGENT_MODES = ("Basic Chatbot", "Chatbot With Web", "Browser Agent")
+# Chat and Web Search run the tool-using agent: LangGraph memory per chat (checkpointer) + long-term memory.
+AGENT_MODES = ("Basic Chatbot", "Chatbot With Web")
 
 
 def current_mode(usecase: str) -> str:

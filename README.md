@@ -50,7 +50,6 @@ Chat and Web Search share the agent core:
 - 🎙 **Voice input** — a mic in the chat box; voice notes are transcribed by Groq Whisper (`whisper-large-v3-turbo`)
 - 🔗 **Share an answer** — a public read-only link to one answer (never the rest of the chat), removable any time
 - 🧵 **Long runs keep going** — Deep Research runs in the background, so switching modes doesn't stop them; the result is saved to the chat
-- 🖱 **Browse for me (browser agent, local for now)** — Netra works a real browser (Google Chrome via Playwright): it opens sites, clicks, types, scrolls and reads, one action per step, and shows a screenshot of every step as it goes. Pages reach the model as text with numbered controls (`[4] Travel`), about 350 tokens a page, and older pages shrink to one line while the model keeps its own notes, so a 15-step task fits Groq's free tier. Safety rules are enforced in code, not only in the prompt: it never types passwords, card or bank numbers, never clicks buy/pay/sign-in/delete, and stops at CAPTCHAs. Turn it on with `BROWSER_AGENT=1` (details below)
 - 🛟 **Rate-limit fallback** — on a Groq rate limit the app switches to a backup key or a fallback model instead of failing
 - ☁️ **Persistent cloud storage** — users, chats, agent memory and PDF indexes in Postgres (Supabase), so nothing resets when the app restarts. Falls back to a local SQLite file when no database URL is set
 - 📈 **Observability** — LangSmith tracing of every graph run, labelled by feature, user and conversation
@@ -66,7 +65,6 @@ Chat:           START → agent ⇄ tools (save_memory) → END                 
 Web Search:     START → agent ⇄ tools (tavily_search, save_memory) → END      [checkpointer = memory]
 Ask Your Docs:  START → pdf_rag (retrieve + whole-document passages → answer with page citations) → END
 Deep Research:  START → planner → human_review (interrupt) ─Send×N→ researcher (parallel) → writer ⇄ critic → finalize → END
-Browse for me:  START → agent ⇄ tools (open_url, click, type_text, scroll, go_back, read_page) → END   [≤ 15 actions]
 ```
 
 ## 🛠 Tech Stack
@@ -119,22 +117,6 @@ LANGSMITH_PROJECT=netra-ai
 ```bash
 streamlit run app.py
 ```
-
-### 🖱 Browse for me (browser agent)
-Shown only where `BROWSER_AGENT=1` is set, so the live site is unchanged until it's ready there.
-```bash
-pip install -r requirements-browser.txt      # Playwright; uses the Google Chrome already installed
-```
-```
-BROWSER_AGENT=1              # show the "Browse for me" mode
-BROWSER_MODE=local           # local (a browser window on this computer) | remote (a hosted browser)
-BROWSER_CDP_URL=wss://...    # remote mode: the hosted browser's address
-BROWSER_CHANNEL=chrome       # local mode: chrome | msedge | chromium (Playwright's own, needs `playwright install chromium`)
-BROWSER_HEADLESS=0           # 1 = no visible window
-BROWSER_MAX_STEPS=15         # browser actions per question, then it must answer
-BROWSER_BLOCKED_SITES=       # domains it never opens, comma-separated
-```
-Try it on sites made for bots, such as books.toscrape.com and quotes.toscrape.com. Many shopping and travel sites block automated browsers. When one shows a bot check, Netra stops and asks you to finish that step yourself.
 
 ### Run the tests
 ```bash
