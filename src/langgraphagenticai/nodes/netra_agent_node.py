@@ -3,6 +3,7 @@ from datetime import date
 from langchain_core.messages import SystemMessage, trim_messages
 from langchain_core.runnables import RunnableConfig
 
+from src.langgraphagenticai.identity import IDENTITY_RULE
 from src.langgraphagenticai.database import db_utils
 from src.langgraphagenticai.rag import pdf_rag_utils
 from src.langgraphagenticai.state.state import State
@@ -22,6 +23,7 @@ Rules:
 - When you use web results, cite them as markdown links.
 - When you use the PDF, cite the page for each fact like this: (p. 4).
 - Be helpful and concise."""
+SYSTEM_PROMPT += IDENTITY_RULE.replace("{", "{{").replace("}", "}}")
 
 WEB_GUIDE = (
     "- Use `tavily_search` for current events, recent facts or prices. "

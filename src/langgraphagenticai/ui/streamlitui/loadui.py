@@ -218,9 +218,15 @@ def history_groups(conversations: list) -> list:
     return ([("Pinned", pinned)] if pinned else []) + group_by_date(rest[:40])
 
 
+MODEL_NICKNAMES = {"openai/gpt-oss-20b": "Fast", "openai/gpt-oss-120b": "Smart"}
+
+
 def short_model_name(model: str) -> str:
-    """'openai/gpt-oss-20b' -> 'gpt-oss-20b' for the small model chip."""
-    return (model or "").rsplit("/", 1)[-1] or "Model"
+    """The name people see for a model: 'Fast' / 'Smart', never the provider's model id."""
+    if model in MODEL_NICKNAMES:
+        return MODEL_NICKNAMES[model]
+    name = (model or "").rsplit("/", 1)[-1]
+    return "Smart" if "120b" in name or "70b" in name else ("Fast" if name else "Model")
 
 
 def account_status(user: dict, used: int, limit: int) -> str:
@@ -525,25 +531,21 @@ class LoadStreamlitUI:
 
     def _render_settings_body(self, usecase: str, model_options: list):
         st.markdown('<span class="pop-mark pop-settings"></span>', unsafe_allow_html=True)   # sizes this menu (theme.py)
-        self.user_controls["GROQ_API_KEY"] = self._api_key_input("Groq API Key", "GROQ_API_KEY")
-        # True when the visitor relies on the app's own key -> daily limit applies
-        builtin = not st.session_state.get("user_GROQ_API_KEY", "").strip()
-        self.user_controls["GROQ_API_KEY_IS_BUILTIN"] = builtin
-        if builtin and self.user_controls["GROQ_API_KEY"]:
-            from src.langgraphagenticai.settings import daily_message_limit, guest_message_limit
-            user = st.session_state.authenticated_user
-            if user.get("guest"):
-                used = db_utils.count_user_messages(user["id"])
-                st.caption(f"Guest · {used}/{guest_message_limit()} free messages used")
-            else:
-                used = db_utils.count_user_messages_today(user["id"])
-                st.caption(f"Demo key · {used}/{daily_message_limit()} messages used today")
-
+        # The app's own keys are used behind the scenes; visitors never see a key box or which
+        # providers Netra runs on. Only how much of their free allowance is left is shown.
+        self.user_controls["GROQ_API_KEY"] = get_default_secret("GROQ_API_KEY")
+        self.user_controls["GROQ_API_KEY_IS_BUILTIN"] = True
         if usecase in WEB_MODES:
-            self.user_controls["TAVILY_API_KEY"] = self._api_key_input(
-                "Tavily API Key", "TAVILY_API_KEY", required=True
-            )
-
+            self.user_controls["TAVILY_API_KEY"] = get_default_secret("TAVILY_API_KEY")
+        from src.langgraphagenticai.settings import daily_message_limit, guest_message_limit
+        user = st.session_state.authenticated_user
+        st.markdown('<div class="menu-label">Usage</div>', unsafe_allow_html=True)
+        if user.get("guest"):
+            used = db_utils.count_user_messages(user["id"])
+            st.caption(f"{used} of {guest_message_limit()} free messages used")
+        else:
+            used = db_utils.count_user_messages_today(user["id"])
+            st.caption(f"{used} of {daily_message_limit()} messages used today")
 
         self._render_chat_options(usecase)
         self._render_memory_settings()
@@ -575,22 +577,3 @@ class LoadStreamlitUI:
                 key="export_chat",
             )
 
-    def _api_key_input(self, label: str, secret_name: str, required: bool = True) -> str:
-        """
-        Optional key field. The user's own key wins; otherwise the app's built-in
-        key (Streamlit secrets / env var) is used. The built-in key is never put
-        into the text box, so visitors can't reveal it with the 'show password' eye.
-        """
-        default_key = get_default_secret(secret_name)
-        user_key = st.text_input(
-            label,
-            type="password",
-            key=f"user_{secret_name}",
-            placeholder="Using built-in key (optional)" if default_key else "Paste your key",
-        ).strip()
-        if not user_key and not default_key:
-            if required:
-                st.warning(f"Enter your {label} to continue")
-            else:
-                st.caption(f"Optional: add a {label} to enable web search.")
-        return user_key or default_key

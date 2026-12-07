@@ -50,8 +50,9 @@ def test_google_user_gets_matched_by_email_or_a_new_account():
 
 
 def test_short_model_name():
-    assert short_model_name("openai/gpt-oss-20b") == "gpt-oss-20b"
-    assert short_model_name("llama-3.1-8b-instant") == "llama-3.1-8b-instant"
+    assert short_model_name("openai/gpt-oss-20b") == "Fast"
+    assert short_model_name("openai/gpt-oss-120b") == "Smart"
+    assert short_model_name("llama-3.1-8b-instant") == "Fast"
     assert short_model_name("") == "Model"
 
 

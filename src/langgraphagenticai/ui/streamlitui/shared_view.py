@@ -77,7 +77,7 @@ def render_shared_page(token: str) -> None:
         if is_report:
             st.markdown(report_header_html(share["content"]), unsafe_allow_html=True)
         st.markdown(clean_markdown(share["content"]))   # model text: rendered as markdown, never raw HTML
-    st.markdown('<div class="share-foot">Netra is an AI assistant built with LangGraph: it searches the web, '
+    st.markdown('<div class="share-foot">Netra is an AI assistant: it searches the web, '
                 'answers from your PDFs with page citations and runs multi-agent research.</div>',
                 unsafe_allow_html=True)
     _cta()

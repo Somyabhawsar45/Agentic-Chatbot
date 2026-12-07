@@ -7,10 +7,13 @@ Keep this file Python 3.11 compatible (Streamlit Cloud): no backslashes inside f
 """
 import html
 import json
+import logging
 import re
 from urllib.parse import urlparse
 
 from langchain_core.messages import AIMessage, ToolMessage
+
+_log = logging.getLogger(__name__)
 
 # =====================================================================
 # Text helpers
@@ -711,7 +714,10 @@ def report_header_html(markdown: str, sources: int = 0) -> str:
 # =====================================================================
 
 def friendly_error(e: Exception) -> str:
-    """Readable message for the errors users actually hit; anything else keeps its own text."""
+    """
+    Readable message for the errors users actually hit. Never shows the raw error text: it can name
+    the AI or search provider behind Netra (their URLs, key errors), so that only goes to the log.
+    """
     text = str(e)
     lowered = text.lower()
     if "429" in text or "rate limit" in lowered or "rate_limit" in lowered:
@@ -721,11 +727,11 @@ def friendly_error(e: Exception) -> str:
             seconds = float(wait.group(1)) / (1000 if wait.group(2) == "ms" else 1)
         n = max(1, round(seconds)) if seconds is not None else None
         hint = "a minute" if n is None else f"about {n} second{'s' if n != 1 else ''}"
-        return (f"The AI provider's rate limit was reached (the demo key is shared and the free tier is small). "
-                f"Please wait {hint} and try again, or add your own free Groq key in ⚙ Settings.")
+        return f"Netra is busy right now. Try again in {hint}."
+    _log.warning("Run failed: %r", e, exc_info=e)
     if "401" in text or "invalid api key" in lowered or "invalid_api_key" in lowered:
-        return "The Groq API key was rejected. Check the key in ⚙ Settings."
-    return f"Something went wrong: {e}"
+        return "Netra can't answer right now. Try again shortly."
+    return "Something went wrong. Try again."
 
 
 def _short(value, n: int = 80) -> str:

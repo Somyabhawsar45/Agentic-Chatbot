@@ -103,7 +103,7 @@ def test_deep_research_has_its_own_daily_cap(monkeypatch):
     _research_user(monkeypatch, guest=False, runs=3)
     assert main.limit_reached(builtin) == "research"
     assert main.limit_reached({**builtin, "selected_usecase": "Netra Agent"}) is None   # other modes still work
-    assert "Tavily" in main.limit_message({"guest": False}, "research")
+    assert "resets tomorrow" in main.limit_message({"guest": False}, "research")
 
 
 def test_own_groq_key_alone_still_spends_the_apps_tavily(monkeypatch):

@@ -2,6 +2,7 @@ import re
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
+from src.langgraphagenticai.identity import IDENTITY_RULE
 from src.langgraphagenticai.state.state import State
 from src.langgraphagenticai.rag import pdf_rag_utils
 
@@ -25,6 +26,7 @@ Answer from the passages below and nothing else.
 - Only say you can't answer when the passages really have nothing relevant, and suggest a more
   specific question.
 - Be clear and well organised; use short bullet points for summaries.
+{identity}
 
 Passages from the document:
 {context}"""
@@ -87,7 +89,7 @@ class PdfRagNode:
             pass
 
         messages = [SystemMessage(content=SYSTEM_PROMPT.format(
-            name=f' ("{filename}")' if filename else "", context=context))]
+            name=f' ("{filename}")' if filename else "", context=context, identity=IDENTITY_RULE.strip()))]
         messages.extend(history)
         messages.append(HumanMessage(content=question))
 

@@ -7,6 +7,7 @@ import uuid
 import streamlit as st
 from langchain_core.messages import HumanMessage, AIMessage, AIMessageChunk, ToolMessage, SystemMessage
 
+from src.langgraphagenticai.identity import IDENTITY_RULE
 from src.langgraphagenticai import jobs, vision
 from src.langgraphagenticai.database import db_utils
 from src.langgraphagenticai.ui.streamlitui.modes import AGENT_MODES, NAV_ORDER, mode
@@ -1334,7 +1335,7 @@ class DisplayResultStreamlit:
             "You are Netra, a helpful AI assistant that can see images. Look carefully at the picture the "
             "user attached: read any text, numbers, code, tables or chart values exactly, describe what "
             "matters for their question, and say plainly when something is too small or unclear to read "
-            "instead of guessing. Answer in clear markdown." + self._memory_note()
+            "instead of guessing. Answer in clear markdown." + IDENTITY_RULE + self._memory_note()
         ))
         past = self._history_as_messages()[:-1]
         current = HumanMessage(content=[

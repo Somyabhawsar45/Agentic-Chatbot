@@ -72,24 +72,20 @@ def over_daily_limit(user_input: dict) -> bool:
     return limit_reached(user_input) is not None
 
 
-OWN_KEY_HINT = ("add your own free Groq API key with the **⚙ gear next to your name** "
-                "(get one at console.groq.com in a minute)")
-
-
 def limit_message(user: dict, reason: str = "user") -> str:
     if reason == "research":
         n = research_daily_limit(bool(user.get("guest")))
         return (f"That's today's {n} free Deep Research run{'' if n == 1 else 's'} (each one runs a whole "
-                "team of agents and many web searches). The other modes are still available. To research "
-                "more today, add your own free Groq **and** Tavily keys with the **⚙ gear next to your name**.")
+                "team of agents and many web searches). The other modes are still available, and "
+                "Deep Research resets tomorrow.")
     if reason == "global":
-        return ("The free demo has reached today's limit because a lot of people are trying Netra. "
-                f"To keep going right now, {OWN_KEY_HINT}. The demo resets tomorrow.")
+        return ("Netra has reached today's free limit because a lot of people are trying it. "
+                "It resets tomorrow.")
     if user.get("guest"):
         return (f"That's the {guest_message_limit()} free guest messages. Create a free account "
-                f"(click your name, then **Create a free account**) or {OWN_KEY_HINT}.")
-    return (f"You've reached today's limit of {daily_message_limit()} messages on the demo key. "
-            f"To keep chatting, {OWN_KEY_HINT}, or come back tomorrow.")
+                "(click your name, then **Create a free account**) to keep chatting.")
+    return (f"You've reached today's limit of {daily_message_limit()} messages. "
+            "Come back tomorrow to keep chatting.")
 
 
 def load_langgraph_agenticai_app():
@@ -119,7 +115,7 @@ def _message_from_input(value, user_input: dict, finish_sidebar=lambda: None):
     audio = getattr(value, "audio", None)
     if not audio:
         return text or None
-    finish_sidebar()   # Settings there hold the API key the transcription needs
+    finish_sidebar()   # the Settings menu there fills in the key the transcription needs
     from src.langgraphagenticai import voice
     from src.langgraphagenticai.LLMS.groqllm import builtin_key_pool
     key = user_input.get("GROQ_API_KEY")
@@ -252,9 +248,9 @@ def _setup_graph(user_input: dict, user_message):
         # conversation: reading an old report shouldn't require an API key.
         missing = None
         if not user_input.get("GROQ_API_KEY"):
-            missing = "Add a Groq API key with the **⚙ gear next to your name** to start chatting."
+            missing = "Netra isn't available right now. Try again later."
         elif usecase in WEB_USECASES and not user_input.get("TAVILY_API_KEY"):
-            missing = "Add a Tavily API key with the **⚙ gear next to your name** to use this feature."
+            missing = "Web search isn't available right now. Try again later."
         if missing:
             st.info(missing)
             if st.session_state.get("chat_history"):

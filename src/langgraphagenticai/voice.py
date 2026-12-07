@@ -21,7 +21,7 @@ def transcribe(audio_bytes: bytes, api_keys: list, filename: str = "voice.wav", 
         raise VoiceError("That recording is too long. Please keep voice notes under a few minutes.")
     keys = [k for k in dict.fromkeys(api_keys or []) if k]
     if not keys:
-        raise VoiceError("Voice input needs a Groq API key (add one in ⚙ Settings).")
+        raise VoiceError("Voice input isn't available right now. Type your message instead.")
 
     import groq
     if client_factory is None:

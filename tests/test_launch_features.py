@@ -199,7 +199,7 @@ def test_voice_gives_clear_errors():
         voice.transcribe(b"", ["k"])
     with pytest.raises(voice.VoiceError, match="too long"):
         voice.transcribe(b"x" * (voice.MAX_AUDIO_BYTES + 1), ["k"])
-    with pytest.raises(voice.VoiceError, match="Groq API key"):
+    with pytest.raises(voice.VoiceError, match="isn't available"):
         voice.transcribe(b"audio", [])
     with pytest.raises(voice.VoiceError, match="couldn't hear"):
         voice.transcribe(b"audio", ["k"], client_factory=lambda key: FakeTranscriber("   "))
@@ -235,7 +235,15 @@ def test_global_cap_stops_everyone_on_the_built_in_key_but_not_own_keys(monkeypa
     monkeypatch.setenv("DAILY_MESSAGE_LIMIT", "3")
     assert main.limit_reached({"GROQ_API_KEY_IS_BUILTIN": True}) == "user"
     assert "a lot of people" in main.limit_message({"guest": False}, "global")
-    assert "gear next to your name" in main.limit_message({"guest": True}, "user")
+    assert "Create a free account" in main.limit_message({"guest": True}, "user")
+
+
+def test_limit_messages_never_name_the_providers():
+    from src.langgraphagenticai import main
+    for guest in (True, False):
+        for reason in ("user", "global", "research"):
+            text = main.limit_message({"guest": guest}, reason).lower()
+            assert "groq" not in text and "tavily" not in text and "key" not in text
 
 
 def test_web_search_running_out_does_not_break_the_answer(monkeypatch):

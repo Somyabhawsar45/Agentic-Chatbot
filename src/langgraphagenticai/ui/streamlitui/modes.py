@@ -18,7 +18,7 @@ MODES = {
         "icon": "public",
         "label": "Web Search",
         "caps": [("public", "Live web results"), ("link", "Cited sources"), ("newspaper", "News digests")],
-        "tagline": "Live answers and news from the web, with sources, powered by Tavily.",
+        "tagline": "Live answers and news from the web, with sources.",
         "starters": [
             ("newspaper", "Today's top AI news, summarized with sources"),
             ("date_range", "This week in tech: the biggest stories"),

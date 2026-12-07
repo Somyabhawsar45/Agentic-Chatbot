@@ -15,14 +15,15 @@ def test_friendly_error_for_groq_rate_limit():
            "on tokens per minute (TPM): Limit 8000, Used 7888, Requested 2557. Please try again in 18.3375s.', "
            "'code': 'rate_limit_exceeded'}}")
     message = friendly_error(RuntimeError(raw))
-    assert "rate limit" in message and "about 18 seconds" in message and "org_" not in message and "{" not in message
+    assert "busy" in message and "about 18 seconds" in message and "groq" not in message.lower() and "org_" not in message and "{" not in message
     assert "about 1 seconds" not in friendly_error(RuntimeError("429 rate limit. Please try again in 6.4ms"))
     assert "a minute" in friendly_error(RuntimeError("429 Too Many Requests"))
 
 
 def test_friendly_error_for_bad_key_and_unknown_errors():
-    assert "key was rejected" in friendly_error(RuntimeError("Error code: 401 - Invalid API Key"))
-    assert friendly_error(ValueError("boom")) == "Something went wrong: boom"
+    assert "key" not in friendly_error(RuntimeError("Error code: 401 - Invalid API Key")).lower()
+    # raw error text can name the provider (api.groq.com, tavily ...): it is never shown
+    assert friendly_error(ValueError("boom at api.groq.com")) == "Something went wrong. Try again."
 
 
 def test_parse_tavily_results():
