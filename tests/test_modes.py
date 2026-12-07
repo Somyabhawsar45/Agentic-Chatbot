@@ -8,9 +8,10 @@ from src.langgraphagenticai.ui.streamlitui.modes import (AGENT_MODES, MODES, NAV
 
 
 def test_sidebar_has_four_modes_with_new_names():
-    assert NAV_ORDER == ["Basic Chatbot", "Chatbot With Web", "Chat with PDF", "Deep Research"]
-    assert [mode(u)["label"] for u in NAV_ORDER] == ["Chat", "Web Search", "Ask Your Docs", "Deep Research"]
-    assert set(MODES) == set(NAV_ORDER)
+    assert NAV_ORDER[:4] == ["Basic Chatbot", "Chatbot With Web", "Chat with PDF", "Deep Research"]
+    assert [mode(u)["label"] for u in NAV_ORDER[:4]] == ["Chat", "Web Search", "Ask Your Docs", "Deep Research"]
+    # "Browse for me" is a fifth mode only where BROWSER_AGENT=1 (see test_browser_agent.py)
+    assert set(MODES) == set(NAV_ORDER) | {"Browser Agent"}
 
 
 def test_removed_modes_open_in_their_replacement():

@@ -313,6 +313,24 @@ def typing_hints_css(hints: list, rest: str = "Ask anything…", type_ms: int = 
     )
 
 
+def _site_of(url) -> str:
+    from urllib.parse import urlparse
+    url = str(url or "").strip()
+    host = urlparse(url if "://" in url else "https://" + url).hostname or url
+    return host[4:] if host.startswith("www.") else host
+
+
+# "Browse for me": what the thinking line says while each browser action runs
+BROWSER_STATUS = {
+    "open_url": lambda a: f"Opening {_site_of(a.get('url'))}…" if a.get("url") else "Opening the page…",
+    "click": lambda a: f"Clicking [{a.get('element')}]…" if a.get("element") is not None else "Clicking…",
+    "type_text": lambda a: f"Typing “{_short(a.get('text'), 30)}”…" if a.get("text") else "Typing…",
+    "scroll": lambda a: f"Scrolling {a.get('direction') or 'down'}…",
+    "go_back": lambda a: "Going back…",
+    "read_page": lambda a: "Reading the page…",
+}
+
+
 def tool_call_status(tool_calls: list) -> str:
     """What the 'thinking' line says while the agent runs a tool, e.g. Searching the web for "x"…"""
     for call in tool_calls or []:
@@ -327,6 +345,8 @@ def tool_call_status(tool_calls: list) -> str:
             return "Reading your document…"
         if name == "save_memory":
             return "Saving that to memory…"
+        if name in BROWSER_STATUS:
+            return BROWSER_STATUS[name](args)
     return "Working…"
 
 
@@ -335,6 +355,8 @@ def tool_label(tool_name: str) -> str:
     name = tool_name or ""
     if name.startswith("tavily"):
         return "web search"
+    if name in BROWSER_STATUS:
+        return "the browser"
     return {"search_pdf": "your document", "save_memory": "memory"}.get(name, name.replace("_", " "))
 
 
@@ -355,6 +377,8 @@ def tool_result_status(tool_name: str, results: int = 0) -> str:
     """The line shown once a tool has finished and the answer is being written."""
     if (tool_name or "").startswith("tavily") and results:
         return f"Reading {results} source{'s' if results != 1 else ''}…"
+    if tool_name in BROWSER_STATUS:
+        return "Looking at the page…"
     return "Writing the answer…"
 
 
@@ -756,6 +780,8 @@ def describe_step(node: str, output: dict, seconds: float) -> list:
         elif isinstance(m, ToolMessage):
             if m.name == "save_memory":
                 lines.append(f"💾 **save_memory** → {_short(m.content, 70)}")
+            elif m.name in BROWSER_STATUS:
+                lines.append(f"🌐 **{m.name}** → {_short(str(m.content).split(chr(10), 1)[0], 80)}")
             else:
                 lines.append(f"🔧 **{m.name or node}** returned {len(str(m.content)):,} characters")
 

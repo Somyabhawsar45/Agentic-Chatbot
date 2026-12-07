@@ -6,6 +6,13 @@
       "runtimeExecutable": ".venv/Scripts/streamlit.exe",
       "runtimeArgs": ["run", "app.py", "--server.port", "8502", "--server.headless", "true"],
       "port": 8502
+    },
+    {
+      "name": "netra-browser",
+      "runtimeExecutable": ".venv/Scripts/streamlit.exe",
+      "runtimeArgs": ["run", "app.py", "--server.port", "8503", "--server.headless", "true"],
+      "env": {"BROWSER_AGENT": "1"},
+      "port": 8503
     }
   ]
 }

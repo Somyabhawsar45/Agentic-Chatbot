@@ -24,7 +24,7 @@ from src.langgraphagenticai.ui.streamlitui.components import (  # noqa: F401  (r
 REPORT_MODES = ("Deep Research", "AI News")   # answers that get a "Download report" button
 BACKGROUND_MODES = REPORT_MODES               # long runs that keep going when you switch modes
 # answers you can stop and regenerate, and questions you can edit and send again
-CHAT_MODES = ("Basic Chatbot", "Chatbot With Web", "Chat with PDF")
+CHAT_MODES = ("Basic Chatbot", "Chatbot With Web", "Chat with PDF", "Browser Agent")
 VISION_MODES = ("Basic Chatbot", "Chatbot With Web")   # attach a picture, ask about it
 
 # a small, still Netra eye to the left of every answer (no "card" around answers any more)
@@ -458,6 +458,8 @@ def turn_mark_html(latest: bool) -> str:
 
 def render_turn_extras(extras: dict, answer: str):
     """An earlier answer's trace line, page chips and web sources, drawn the same way as when it was written."""
+    if extras.get("browser"):
+        render_browser_steps(extras["browser"])
     trace = extras.get("trace")
     if trace:
         with st.status(friendly_trace_label(trace["label"]), state="complete", expanded=False):
@@ -470,6 +472,46 @@ def _slim_sources(results: list) -> list:
     """What an answer's sources need to be drawn again later (kept small: it stays in the session)."""
     return [{"title": r.get("title"), "url": r.get("url"), "content": (r.get("content") or "")[:400]}
             for r in unique_sources(results)[:8]]
+
+
+# =====================================================================
+# Browse for me: what the browser is doing
+# =====================================================================
+
+def _show_browser_step(slot, event: dict, steps: list, last: dict):
+    """The browser's latest screenshot under the answer, with what it just did ("Step 3 · Clicked “Travel”").
+    A small copy of each step is kept for the "Browser steps" gallery under the finished answer."""
+    from src.langgraphagenticai.browser.session import shrink_jpeg
+    shot = event.get("shot") or b""
+    label = event.get("label") or "Step"
+    steps.append({"label": label, "url": event.get("url") or "", "error": bool(event.get("error")),
+                  "shot": shrink_jpeg(shot, 480, 55) if shot else b""})
+    if shot:
+        last["shot"] = shot
+    caption = f"Step {len(steps)} · {label}"
+    with slot.container():
+        if last.get("shot"):
+            st.image(last["shot"], caption=caption, width="stretch")
+        else:
+            st.caption(caption)
+        if event.get("captcha"):
+            st.warning("This page shows a bot check. Netra stops here: you can finish it in the browser window.",
+                       icon=":material/front_hand:")
+
+
+def render_browser_steps(steps: list):
+    """Every step of a browser run as small screenshots, folded away under the answer."""
+    if not steps:
+        return
+    with st.expander(f"Browser steps · {len(steps)}", icon=":material/ads_click:"):
+        cols = st.columns(3)
+        for i, step in enumerate(steps):
+            with cols[i % 3]:
+                caption = f"{i + 1}. {step.get('label') or 'Step'}"
+                if step.get("shot"):
+                    st.image(step["shot"], caption=caption, width="stretch")
+                else:
+                    st.caption(caption)
 
 
 # =====================================================================
@@ -582,6 +624,7 @@ def stream_graph_answer(
     status: str = "Thinking…",
     extras_key: str = "turnextra_live",
     extras: dict = None,
+    browser: bool = False,
 ) -> str:
     """
     Runs the graph and types the assistant's answer out token by token, inside
@@ -597,6 +640,7 @@ def stream_graph_answer(
     page chips, web sources) goes into `extras`, so the answer can be drawn the same way later.
     The layout (busy marker, card, extras row) matches DisplayResultStreamlit._render_assistant.
     (Deep Research and AI News don't use this: they run as background jobs, see jobs.py.)
+    With `browser` (Browse for me), the "custom" stream also carries each browser step's screenshot.
     """
     busy = st.empty()
     busy.markdown(BUSY_HTML, unsafe_allow_html=True)
@@ -611,6 +655,8 @@ def stream_graph_answer(
         render_thinking(placeholder, status)
     # under the answer: the trace (a small "✓ 3 steps · 2.5s" line), then page chips and web sources
     extras_row = st.container(key=extras_key)
+    live = extras_row.empty() if browser else None      # the browser's latest screenshot while it works
+    browser_steps, last_shot = [], {}
     trace = extras_row.status("Agent trace", expanded=False) if show_trace else None
     trace_box = trace.empty() if trace is not None else None
     stop = _show_stop_button()
@@ -624,7 +670,13 @@ def stream_graph_answer(
     paused = False
 
     try:
-        for stream_mode, data in graph.stream(inputs, config=config, stream_mode=["messages", "updates"]):
+        modes = ["messages", "updates"] + (["custom"] if browser else [])
+        for stream_mode, data in graph.stream(inputs, config=config, stream_mode=modes):
+            if stream_mode == "custom":
+                event = data.get("browser") if isinstance(data, dict) else None
+                if event and live is not None:
+                    _show_browser_step(live, event, browser_steps, last_shot)
+                continue
             if stream_mode == "messages":
                 chunk, meta = data
                 if (
@@ -688,6 +740,8 @@ def stream_graph_answer(
     except Exception as e:
         if trace is not None:
             trace.update(label="Run failed", state="error")
+        if live is not None:
+            live.empty()
         slot.empty()
         busy.empty()
         stop.empty()
@@ -714,10 +768,15 @@ def stream_graph_answer(
             trace_label = f"Agent trace · {steps} · {elapsed:.1f}s{used}"
             trace.update(label=trace_label, state="complete", expanded=False)
 
+    if live is not None:
+        live.empty()
     if not answer:
         slot.empty()
         return ""
     placeholder.markdown(clean_markdown(answer))
+    if browser_steps:
+        with extras_row:
+            render_browser_steps(browser_steps)
     if show_sources:
         with extras_row:
             render_pdf_citations(pdf_citations, answer)
@@ -727,6 +786,7 @@ def stream_graph_answer(
             trace={"label": trace_label, "lines": list(trace_lines)} if trace_label else None,
             pdf=dedupe_citations(pdf_citations) if show_sources else [],
             web=_slim_sources(web_results) if show_sources else [],
+            browser=browser_steps,
         )
     return answer
 
@@ -1204,6 +1264,7 @@ class DisplayResultStreamlit:
             "AI News": self._run_ai_news,
             "Chat with PDF": self._run_chat_with_pdf,
             "Deep Research": self._run_deep_research,
+            "Browser Agent": self._run_browser_agent,
         }.get(self.usecase)
         if handler and self.graph is not None:   # graph is None when only showing saved history (no API key)
             try:
@@ -1297,14 +1358,18 @@ class DisplayResultStreamlit:
             return ""
         return "\n\nWhat you know about the user:\n" + "\n".join(f"- {m['content']}" for m in memories)
 
-    def _run_agent(self, show_sources: bool, show_trace: bool, status: str = "Thinking…"):
-        """Chat and Web Search: the tool-using agent, with this chat's memory kept by the checkpointer."""
+    def _run_agent(self, show_sources: bool, show_trace: bool, status: str = "Thinking…", browser: bool = False):
+        """Chat, Web Search and Browse for me: a tool-using agent, with this chat's memory kept by the checkpointer."""
         if not self._start_turn():
             return
         from src.langgraphagenticai.memory.checkpointer import agent_config
 
         user_id = st.session_state.authenticated_user["id"]
         config = self._run_config(agent_config(st.session_state.current_conversation_id, user_id))
+        if browser:
+            # each browser action is two graph steps (agent, tools), plus the final answer
+            from src.langgraphagenticai.settings import browser_max_steps
+            config["recursion_limit"] = 2 * browser_max_steps() + 6
 
         # The checkpointer already remembers this thread, so normally we send ONLY the
         # new message. If the thread has no checkpoint yet (e.g. a conversation saved
@@ -1315,7 +1380,7 @@ class DisplayResultStreamlit:
         self._answer_turn(lambda extras_key, extras: stream_graph_answer(
             self.graph, {"messages": new_messages}, answer_nodes={"agent"}, config=config,
             show_sources=show_sources, show_trace=show_trace, card_key=self._next_card_key(), status=status,
-            extras_key=extras_key, extras=extras,
+            extras_key=extras_key, extras=extras, browser=browser,
         ))
 
     def _run_vision(self):
@@ -1356,6 +1421,10 @@ class DisplayResultStreamlit:
     def _run_web_search(self):
         # the agent first decides whether (and what) to search; tool_call_status takes over from here
         self._run_agent(show_sources=True, show_trace=True, status="Planning the search…")
+
+    def _run_browser_agent(self):
+        """Browse for me: Netra works a real browser; each step's screenshot shows as it happens."""
+        self._run_agent(show_sources=False, show_trace=True, status="Opening the browser…", browser=True)
 
     def _run_ai_news(self):
         if self._busy() or self._run_again(lambda text: self._start_job({"messages": [HumanMessage(content=text)]})):
