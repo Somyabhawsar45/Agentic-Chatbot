@@ -527,7 +527,7 @@ class LoadStreamlitUI:
                     "Model", model_options, key="selected_groq_model", label_visibility="collapsed",
                     format_func=short_model_name,
                 )
-                st.caption("Switches to the other model if busy.")
+                st.caption("Auto-switches if busy.")
 
     def _render_settings_body(self, usecase: str, model_options: list):
         st.markdown('<span class="pop-mark pop-settings"></span>', unsafe_allow_html=True)   # sizes this menu (theme.py)

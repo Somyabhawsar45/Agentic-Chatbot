@@ -730,7 +730,12 @@ div[data-testid="stElementContainer"]:has(.pop-mark){ display: none; }
     min-width: 0 !important; width: 250px !important; max-width: calc(100vw - 24px) !important;
     padding: 14px 16px !important;
 }
-[data-testid="stPopoverBody"]:has(.pop-settings){ width: 300px !important; }
+[data-testid="stPopoverBody"]:has(.pop-settings){ width: 230px !important; padding: 12px 14px !important; }
+/* small menus never need a visible scrollbar (it showed beside a single line of text) */
+[data-testid="stPopoverBody"]:has(.pop-settings), [data-testid="stPopoverBody"]:has(.pop-model){ scrollbar-width: none; }
+[data-testid="stPopoverBody"]:has(.pop-settings)::-webkit-scrollbar,
+[data-testid="stPopoverBody"]:has(.pop-model)::-webkit-scrollbar{ display: none; }
+[data-testid="stPopoverBody"]:has(.pop-settings) .menu-label{ margin: 0 0 2px 0; }
 [data-testid="stPopoverBody"]:has(.user-chip) [data-testid="stVerticalBlock"],
 [data-testid="stPopoverBody"]:has(.pop-settings) [data-testid="stVerticalBlock"]{ gap: .55rem; }
 [data-testid="stPopoverBody"]:has(.user-chip) .user-chip{ padding: 0 0 2px 0; }
@@ -986,7 +991,8 @@ div[class*="st-key-msgactions_"] [data-testid="stPopoverButton"] > div > div[ari
 
 /* compact menus: share, model, chat options */
 [data-testid="stPopoverBody"]:has(.pop-share){ min-width: 0 !important; width: 300px !important; padding: 12px 14px !important; }
-[data-testid="stPopoverBody"]:has(.pop-model){ min-width: 0 !important; width: 210px !important; padding: 12px 14px !important; }
+[data-testid="stPopoverBody"]:has(.pop-model){ min-width: 0 !important; width: 150px !important; padding: 10px 12px !important; }
+[data-testid="stPopoverBody"]:has(.pop-model) [data-testid="stCaptionContainer"]{ font-size: 11.5px !important; line-height: 1.35; }
 [data-testid="stPopoverBody"]:has(.pop-hist){ min-width: 0 !important; width: 220px !important; padding: 8px !important; }
 [data-testid="stPopoverBody"]:has(.pop-share) [data-testid="stVerticalBlock"],
 [data-testid="stPopoverBody"]:has(.pop-model) [data-testid="stVerticalBlock"],
