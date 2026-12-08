@@ -18,7 +18,14 @@ LOW_QUALITY_DOMAINS = (
     # betting sites: odds and previews, not results
     "bettingpro.com.au", "oddschecker.com", "bet365.com", "betway.com", "sportsbet.com.au",
     "draftkings.com", "fanduel.com", "1xbet.com", "dafabet.com", "dafanews.com",
+    # shops: product listings (an F1 race "source" was a Walmart toy car), not facts
+    "amazon.com", "amazon.in", "amazon.co.uk", "walmart.com", "ebay.com", "etsy.com", "target.com",
+    "flipkart.com", "aliexpress.com", "alibaba.com", "temu.com", "bestbuy.com", "simon.com",
 )
+
+# Shop front subdomains (shop.example.com) and domain endings that are mostly spam or ad pages.
+SHOP_SUBDOMAINS = ("shop.", "store.")
+SPAM_ENDINGS = (".vip", ".top", ".xyz", ".click", ".buzz", ".loan", ".win")
 
 MAX_RESULTS = 4          # enough to cross-check, small enough to keep answers fast
 MAX_PER_SITE = 2         # one site can't be "both sources"
@@ -33,7 +40,8 @@ def domain_of(url: str) -> str:
 
 def is_low_quality(url: str) -> bool:
     host = domain_of(url)
-    return any(host == d or host.endswith("." + d) for d in LOW_QUALITY_DOMAINS)
+    return (any(host == d or host.endswith("." + d) for d in LOW_QUALITY_DOMAINS)
+            or host.startswith(SHOP_SUBDOMAINS) or host.endswith(SPAM_ENDINGS))
 
 
 def clean_results(response: dict, limit: int = MAX_RESULTS) -> dict:

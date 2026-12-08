@@ -21,6 +21,14 @@ def test_social_sites_are_low_quality_including_subdomains():
     assert not is_low_quality("https://notfacebook.com.example.org/")   # only the real site and its subdomains
 
 
+def test_shops_and_spam_sites_are_low_quality():
+    assert is_low_quality("https://www.walmart.com/ip/hot-wheels-f1")
+    assert is_low_quality("https://shop.simon.com/products/x")
+    assert is_low_quality("https://nhatrangtour.vip/cricket")
+    assert not is_low_quality("https://www.formula1.com/en/results")
+    assert not is_low_quality("https://shopify.engineering/post")   # "shop" alone is not a shop front
+
+
 def test_clean_results_drops_social_sorts_and_limits_each_site():
     response = {"query": "q", "response_time": 1.2, "results": [
         result("https://www.instagram.com/p/1", 0.99),
