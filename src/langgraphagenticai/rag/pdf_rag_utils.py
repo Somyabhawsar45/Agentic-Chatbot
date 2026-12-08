@@ -102,16 +102,16 @@ def _splitter():
     return RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
 
 
-def extract_pages(file_path: str, ocr: bool = False) -> list:
+def extract_pages(file_path: str, ocr: bool = False, unread: list | None = None) -> list:
     """Text of each page (index 0 = page 1). Image-only (scanned) pages are empty, or with ocr=True
-    read by the vision model (see rag/ocr.py)."""
+    read by the vision model (see rag/ocr.py); scanned pages it couldn't read go into `unread`."""
     from pypdf import PdfReader
     reader = PdfReader(file_path)
     texts = [(page.extract_text() or "") for page in reader.pages]
     if ocr:
         from src.langgraphagenticai.rag import ocr as page_ocr
         if any(page_ocr.needs_ocr(t) for t in texts):
-            page_ocr.fill_scanned_pages(reader, texts)
+            page_ocr.fill_scanned_pages(reader, texts, unread=unread)
     return texts
 
 
@@ -169,13 +169,18 @@ def _cache_put(key, vectorstore):
             _cache.popitem(last=False)
 
 
-def build_index(file_path: str, conversation_id: int, filename: str | None = None) -> int:
+def build_index(file_path: str, conversation_id: int, filename: str | None = None,
+                unread: list | None = None) -> int:
     """
     Extract -> chunk per page -> embed -> FAISS -> save to the database.
-    Returns the number of chunks indexed.
+    Returns the number of chunks indexed. Scanned pages that couldn't be read go into `unread`.
     """
-    return build_index_from_pages(extract_pages(file_path, ocr=True), conversation_id,
-                                  filename=filename or os.path.basename(file_path))
+    missed: list = [] if unread is None else unread
+    pages = extract_pages(file_path, ocr=True, unread=missed)
+    if missed and not any(p.strip() for p in pages):
+        raise ValueError("Couldn't read the scanned pages right now: the reading service is busy. "
+                         "Try again in a minute.")
+    return build_index_from_pages(pages, conversation_id, filename=filename or os.path.basename(file_path))
 
 
 def build_index_from_pages(pages: list, conversation_id: int, filename: str) -> int:

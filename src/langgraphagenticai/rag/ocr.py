@@ -11,12 +11,14 @@ are read at once. No OCR library or system package is needed, so it also works o
 import io
 import logging
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 logger = logging.getLogger(__name__)
 
 MIN_PAGE_CHARS = 25      # a page with less text than this is treated as scanned
 PARALLEL_PAGES = 4
+RETRY_PAUSE_S = 3.0     # wait before the second try of pages that failed
 OCR_PROMPT = (
     "This is one page of a scanned document. Write out ALL of its text exactly as printed, in reading "
     "order. Keep headings, numbers and units exactly. Write each table row on its own line with cells "
@@ -72,10 +74,11 @@ def read_page(llm, im) -> str:
     return strip_thinking(str(getattr(reply, "content", "") or "")).strip()
 
 
-def fill_scanned_pages(reader, texts: list, llm=None) -> int:
+def fill_scanned_pages(reader, texts: list, llm=None, unread: list | None = None) -> int:
     """
     Read pages that have (almost) no text with the vision model, in place in `texts`
-    (index 0 = page 1). Returns how many pages were read this way.
+    (index 0 = page 1). Returns how many pages were read this way. Pages that still fail after a
+    second, slower try are added to `unread` (page numbers from 1), so the app can say so.
     """
     if not enabled():
         return 0
@@ -99,11 +102,24 @@ def fill_scanned_pages(reader, texts: list, llm=None) -> int:
             return i, ""
 
     read = 0
+    failed = []
     with ThreadPoolExecutor(max_workers=PARALLEL_PAGES) as pool:
         for i, text in pool.map(work, sorted(images)):
             if text:
                 texts[i] = text
                 read += 1
+            else:
+                failed.append(i)
+    # Pages that failed (usually a burst rate limit from reading pages in parallel): once more,
+    # one at a time after a short pause, which most per-minute limits allow.
+    for n, i in enumerate(failed):
+        time.sleep(RETRY_PAUSE_S if n == 0 else 0.5)
+        _, text = work(i)
+        if text:
+            texts[i] = text
+            read += 1
+        elif unread is not None:
+            unread.append(i + 1)
     return read
 
 

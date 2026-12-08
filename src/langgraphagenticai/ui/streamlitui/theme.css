@@ -638,6 +638,10 @@ div[data-testid="stElementContainer"]:has(.pop-mark){ display: none; }
 [data-testid="stPopoverBody"]:has(.pop-settings)::-webkit-scrollbar,
 [data-testid="stPopoverBody"]:has(.pop-model)::-webkit-scrollbar{ display: none; }
 [data-testid="stPopoverBody"]:has(.pop-settings) .menu-label{ margin: 0 0 2px 0; }
+/* Streamlit pulls the next element up by 1rem under an HTML-only markdown block: a section label
+   then sits under the button that follows it. Keep labels in menus their full height. */
+[data-testid="stPopoverBody"] [data-testid="stMarkdownContainer"]:has(> .menu-label){ margin-bottom: 0 !important; }
+[data-testid="stPopoverBody"] .menu-label{ margin-bottom: 0 !important; }
 [data-testid="stPopoverBody"]:has(.user-chip) [data-testid="stVerticalBlock"],
 [data-testid="stPopoverBody"]:has(.pop-settings) [data-testid="stVerticalBlock"]{ gap: .55rem; }
 [data-testid="stPopoverBody"]:has(.user-chip) .user-chip{ padding: 0 0 2px 0; }

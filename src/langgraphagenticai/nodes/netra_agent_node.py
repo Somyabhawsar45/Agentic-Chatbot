@@ -38,7 +38,9 @@ WEB_GUIDE = (
 )
 NO_WEB_GUIDE = (
     "- You can't browse the web here. For live facts (news, prices, scores, anything after your "
-    "training), give what you know, say it may be out of date, and suggest the **Web Search** mode."
+    "training), give what you know, say it may be out of date, and suggest the **Web Search** mode.\n"
+    "- For specific facts (who won, scores, figures, dates, names), only state what you are sure of. "
+    "If you are not certain, say so plainly and suggest **Web Search** instead of guessing."
 )
 PDF_GUIDE = (
     "- A document is attached to this conversation{name}. For any question that could be about it, "

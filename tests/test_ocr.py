@@ -1,4 +1,5 @@
 """Scanned PDFs: image-only pages are read by the vision model (faked here: no API calls)."""
+import pytest
 from langchain_core.messages import AIMessage
 from PIL import Image, ImageDraw
 from pypdf import PdfReader
@@ -61,19 +62,51 @@ def test_pages_with_text_are_left_alone(tmp_path, monkeypatch):
     assert fake.calls == 1 and texts[0].startswith("This page already")
 
 
-def test_a_failing_page_does_not_sink_the_document(tmp_path, monkeypatch):
+def test_a_page_that_fails_once_is_read_on_the_second_try(tmp_path, monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "k")
+    monkeypatch.setattr(ocr, "RETRY_PAUSE_S", 0)
 
     class Flaky(FakeVision):
         def invoke(self, messages):
             self.calls += 1
             if self.calls == 1:
-                raise RuntimeError("model busy")
-            return AIMessage(content="second page text")
+                raise RuntimeError("rate limited")
+            return AIMessage(content="page text")
 
-    texts = ["", ""]
-    assert ocr.fill_scanned_pages(PdfReader(scanned_pdf(tmp_path)), texts, llm=Flaky()) == 1
-    assert "second page text" in texts
+    texts, unread = ["", ""], []
+    assert ocr.fill_scanned_pages(PdfReader(scanned_pdf(tmp_path)), texts, llm=Flaky(), unread=unread) == 2
+    assert texts == ["page text", "page text"] and unread == []
+
+
+def test_a_page_that_keeps_failing_is_reported(tmp_path, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    monkeypatch.setattr(ocr, "RETRY_PAUSE_S", 0)
+
+    class SecondPageBroken(FakeVision):
+        def invoke(self, messages):
+            self.calls += 1
+            if self.calls == 2 or self.calls == 3:
+                raise RuntimeError("rate limited")
+            return AIMessage(content="first page text")
+
+    texts, unread = ["", ""], []
+    assert ocr.fill_scanned_pages(PdfReader(scanned_pdf(tmp_path)), texts, llm=SecondPageBroken(),
+                                  unread=unread) == 1
+    assert texts[0] == "first page text" and unread == [2]
+
+
+def test_busy_vision_model_gives_an_honest_error(tmp_path, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "k")
+    monkeypatch.setattr(ocr, "RETRY_PAUSE_S", 0)
+    import src.langgraphagenticai.vision as vision
+
+    class Down(FakeVision):
+        def invoke(self, messages):
+            raise RuntimeError("rate limited")
+
+    monkeypatch.setattr(vision, "vision_llm", lambda key: Down())
+    with pytest.raises(ValueError, match="busy"):
+        pdf_rag_utils.build_index(scanned_pdf(tmp_path), 31337, filename="scan.pdf")
 
 
 def test_ocr_can_be_turned_off(tmp_path, monkeypatch):

@@ -11,7 +11,7 @@ def test_question_waits_for_pdf_still_being_read(monkeypatch):
     def slow_index(data, cid, filename):
         calls.append(filename)
         release.wait(5)
-        return 7
+        return 7, []
 
     monkeypatch.setattr(pdf_upload, "_index_bytes", slow_index)
     future = pdf_upload._start(b"%PDF", 991, "report.pdf")
