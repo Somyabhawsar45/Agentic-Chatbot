@@ -274,3 +274,27 @@ def test_new_question_gets_its_edit_button_once_answered():
 def test_phone_start_screen_note_sits_clear_of_the_cards():
     from src.langgraphagenticai.ui.streamlitui.theme import CSS
     assert 'html:has([class*="st-key-starter_"]) .stToastContainer{top: 124px' in CSS
+
+
+def test_failed_answer_does_not_redraw_an_older_edit_button(monkeypatch):
+    """After a failed answer the question is taken back, so the last pair in the chat is an older one
+    that already has its Edit button: drawing another with the same key crashed the page."""
+    from unittest.mock import MagicMock
+    from src.langgraphagenticai.ui.streamlitui import display_result as dr
+
+    state = {"current_conversation_id": 7,
+             "chat_history": [("user", "q1"), ("assistant", "a1"), ("user", "q2"), ("assistant", "a2")]}
+    monkeypatch.setattr(dr.st, "session_state", type("S", (dict,), {"__getattr__": dict.__getitem__})(state))
+    ui = dr.DisplayResultStreamlit.__new__(dr.DisplayResultStreamlit)
+    ui.usecase, ui.graph = next(iter(dr.CHAT_MODES)), object()
+
+    old = ui._edit_slot = MagicMock()
+    ui._edit_index = 4                               # q3 failed and was taken back
+    ui._show_new_edit_button()
+    old.container.assert_not_called()
+
+    slot = ui._edit_slot = MagicMock()
+    ui._edit_index = 2                               # q2 was just answered
+    ui._show_new_edit_button()
+    slot.container.assert_called_once()
+    assert slot.container.call_args.kwargs["key"] == "useractions_2"

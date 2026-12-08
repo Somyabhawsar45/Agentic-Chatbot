@@ -52,6 +52,7 @@ class DisplayResultStreamlit:
         self._job_started = False
         self._pending: Any = None    # the stand-in "thinking" card under a new question
         self._edit_slot: Any = None  # where the new question's Edit button goes once it is answered
+        self._edit_index = -1        # that question's place in the chat
 
         if "chat_history" not in st.session_state:
             st.session_state.chat_history = []
@@ -120,9 +121,11 @@ class DisplayResultStreamlit:
         history = st.session_state.chat_history
         if slot is None or self.usecase not in CHAT_MODES or cid is None or self.graph is None:
             return
-        if len(history) < 2 or history[-1][0] != "assistant" or history[-2][0] != "user":
+        # only when THIS question was kept and answered: after a failed answer the question is taken back,
+        # and the last pair is an older one that already has its Edit button (same key: a crash)
+        index = self._edit_index
+        if index < 0 or len(history) != index + 2 or history[index][0] != "user" or history[-1][0] != "assistant":
             return
-        index = len(history) - 2
         with slot.container(key=f"useractions_{index}", horizontal=True, horizontal_alignment="right"):
             st.button("Edit", icon=":material/edit:", key=f"edit_{cid}_{index}",
                       help="Edit and send again", on_click=_start_edit, args=(cid, index))
@@ -414,7 +417,8 @@ class DisplayResultStreamlit:
         if note and note[0] is not None and note[0] == st.session_state.current_conversation_id:
             pdf_name = note[1]
             st.session_state.pop("pdf_note_for", None)
-        with st.container(key=f"usermsg_{len(st.session_state.chat_history)}"):   # as _render_user draws it
+        self._edit_index = len(st.session_state.chat_history)
+        with st.container(key=f"usermsg_{self._edit_index}"):   # as _render_user draws it
             render_user_message(self.user_message, pdf_name=pdf_name)
             self._edit_slot = st.empty()   # the Edit button, once the answer is written (same place as later)
             # Netra "thinking" under the question while the chat is saved and the model gets ready (about
@@ -467,6 +471,7 @@ class DisplayResultStreamlit:
         with st.container(key=f"usermsg_{index}"):
             render_user_message(question, image["name"], image["thumb"])
             self._edit_slot = st.empty()   # the Edit button, once the answer is written
+        self._edit_index = index
         self._persist("user", vision.with_image_note(question, image["name"]))
 
         system = SystemMessage(content=(

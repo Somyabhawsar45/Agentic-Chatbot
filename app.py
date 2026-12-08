@@ -312,4 +312,11 @@ if __name__ == "__main__":
     elif render_auth_gate():
         auth_session.write_pending_cookie()   # saves the "stay signed in" cookie after a sign-in
         from src.langgraphagenticai.main import load_langgraph_agenticai_app
-        load_langgraph_agenticai_app()
+        try:
+            load_langgraph_agenticai_app()
+        except Exception as e:   # (rerun / stop are not Exceptions, so they pass through)
+            # Streamlit would print a traceback card even with showErrorDetails = "none"
+            import logging
+            logging.getLogger("netra").exception("Page failed: %r", e)
+            st.error("Something on this page didn't load. Refresh the page or start a new chat.",
+                     icon=":material/error:")
