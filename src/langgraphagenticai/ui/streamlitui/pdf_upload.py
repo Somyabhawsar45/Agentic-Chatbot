@@ -68,6 +68,23 @@ def _mark_ready(conversation_id: int, filename: str, result: tuple[int, list]) -
     st.session_state.pending_toast = note
 
 
+def _reading_card(filename: str, still: bool = False):
+    """
+    A "Reading report.pdf…" card, shown at once. (st.spinner only appears after a short delay, and the
+    welcome screen is hidden while the app works, so the page used to sit blank while a PDF was read.)
+    Returns the placeholder; .empty() it when done.
+    """
+    import html
+    box = st.empty()
+    verb = "Still reading" if still else "Reading"
+    box.markdown(
+        f'<div class="pdf-reading"><span class="ring"></span><div><b>{verb} {html.escape(filename)}…</b>'
+        '<span>Scanned pages take a few seconds more.</span></div></div>',
+        unsafe_allow_html=True,
+    )
+    return box
+
+
 def wait_for_pdf(conversation_id) -> bool:
     """
     If a PDF for this chat is still being read, wait for it (with a spinner).
@@ -78,12 +95,14 @@ def wait_for_pdf(conversation_id) -> bool:
     if not running:
         return False
     filename, future = running
-    with st.spinner(f"Still reading {filename}…"):
-        try:
-            result = future.result()
-        except Exception as e:
-            st.error(f"Couldn't read that PDF: {e}")
-            return False
+    card = _reading_card(filename, still=True)
+    try:
+        result = future.result()
+    except Exception as e:
+        card.empty()
+        st.error(f"Couldn't read that PDF: {e}")
+        return False
+    card.empty()   # the answer follows on this same page
     _mark_ready(conversation_id, filename, result)
     return True
 
@@ -96,17 +115,18 @@ def index_uploaded_pdf(uploaded_file, usecase: str) -> bool:
     if st.session_state.get("pdf_indexed_for") == (st.session_state.current_conversation_id, uploaded_file.name):
         return True  # same file re-sent with the next message
 
-    with st.spinner(f"Reading and indexing {uploaded_file.name}…"):
-        try:
-            if st.session_state.current_conversation_id is None:
-                user_id = st.session_state.authenticated_user["id"]
-                title = db_utils.make_title(os.path.splitext(uploaded_file.name)[0])
-                st.session_state.current_conversation_id = db_utils.create_conversation(user_id, usecase, title)
-            cid = st.session_state.current_conversation_id
-            result = _start(bytes(uploaded_file.getbuffer()), cid, uploaded_file.name).result()
-        except Exception as e:
-            st.error(f"Couldn't read that PDF: {e}")
-            return False
-
+    card = _reading_card(uploaded_file.name)
+    try:
+        if st.session_state.current_conversation_id is None:
+            user_id = st.session_state.authenticated_user["id"]
+            title = db_utils.make_title(os.path.splitext(uploaded_file.name)[0])
+            st.session_state.current_conversation_id = db_utils.create_conversation(user_id, usecase, title)
+        cid = st.session_state.current_conversation_id
+        result = _start(bytes(uploaded_file.getbuffer()), cid, uploaded_file.name).result()
+    except Exception as e:
+        card.empty()
+        st.error(f"Couldn't read that PDF: {e}")
+        return False
+    card.empty()
     _mark_ready(cid, uploaded_file.name, result)
     return True

@@ -253,13 +253,16 @@ class DisplayResultStreamlit:
             hint = (f'<div class="hero-hint">📎 <b>{html.escape(sample_doc.SAMPLE_NAME)}</b> is loaded. '
                     'Try a question below, or attach your own PDF.</div>')
         elif pdf_mode and has_doc:
-            hint = '<div class="hero-hint">Your document is ready. Ask anything about it below.</div>'
+            from src.langgraphagenticai.database import db_utils
+            name = db_utils.get_pdf_filename(st.session_state.get("current_conversation_id")) or "Your document"
+            hint = (f'<div class="hero-hint">📎 <b>{html.escape(name)}</b> is ready. '
+                    'Ask anything about it below.</div>')
         elif pdf_mode:
             hint = PDF_HINT
         st.markdown(welcome_hero_html(self.usecase, first_name, hint), unsafe_allow_html=True)
 
         # no PDF at hand? one click loads a sample report, then the cards ask about it
-        if pdf_mode and not sample_open and sample_doc.sample_available():
+        if pdf_mode and not sample_open and not has_doc and sample_doc.sample_available():
             _, mid, _ = st.columns([1, 1.1, 1])
             with mid:
                 with st.container(key="sample_pdf"):

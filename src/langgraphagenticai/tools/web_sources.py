@@ -15,6 +15,9 @@ LOW_QUALITY_DOMAINS = (
     "linkedin.com", "medium.com", "scribd.com", "slideshare.net", "answers.com",
     # stock-photo sites: captions, not reporting
     "gettyimages.com", "gettyimages.in", "shutterstock.com", "alamy.com", "istockphoto.com",
+    # betting sites: odds and previews, not results
+    "bettingpro.com.au", "oddschecker.com", "bet365.com", "betway.com", "sportsbet.com.au",
+    "draftkings.com", "fanduel.com", "1xbet.com", "dafabet.com", "dafanews.com",
 )
 
 MAX_RESULTS = 4          # enough to cross-check, small enough to keep answers fast

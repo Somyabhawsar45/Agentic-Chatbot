@@ -26,15 +26,21 @@ Rules:
 SYSTEM_PROMPT += IDENTITY_RULE.replace("{", "{{").replace("}", "}}")
 
 WEB_GUIDE = (
-    "- Use `tavily_search` for current events, recent facts or prices. "
+    "- Use `tavily_search` for current events, recent facts or prices. Write the query with concrete "
+    "terms (the event's full name, \"final\", \"winner\"). For \"latest\" or \"most recent\", never put a year "
+    "from memory in the query (newer events may exist): use \"latest\" or the current year from today's date, "
+    "and go by the newest dates in the results. "
     "One search is usually enough; then answer from the results instead of searching again. "
+    "If the results miss the question (only previews, upcoming events or betting pages), search once "
+    "more with a sharper query. "
     "A follow-up about something the earlier results didn't cover (another coin, team, company or "
     "date) needs its own search: never guess a live number or reuse a time from earlier results.\n"
     "- Answer from what the results say, not from memory. One search already returns several sites: "
     "confirm key facts (winners, numbers, dates) across them instead of searching again, and check who "
     "won vs lost and which year a page is about. If sources "
-    "disagree, say so in one line (\"Sources differ: A says X, B says Y\"). If the results don't answer "
-    "it, say so instead of guessing."
+    "disagree, say so in one line (\"Sources differ: A says X, B says Y\"). If several events fit the "
+    "question (men's and women's, ODI and T20), answer the main one and name the other in one line. "
+    "If the results still don't answer it, say what they do show instead of guessing."
 )
 NO_WEB_GUIDE = (
     "- You can't browse the web here. For live facts (news, prices, scores, anything after your "

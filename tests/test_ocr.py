@@ -81,6 +81,9 @@ def test_a_page_that_fails_once_is_read_on_the_second_try(tmp_path, monkeypatch)
 def test_a_page_that_keeps_failing_is_reported(tmp_path, monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "k")
     monkeypatch.setattr(ocr, "RETRY_PAUSE_S", 0)
+    # one page at a time, so "the 2nd and 3rd calls fail" always means page 2 (in parallel, the
+    # pages race for the first call and the test failed now and then on CI)
+    monkeypatch.setattr(ocr, "PARALLEL_PAGES", 1)
 
     class SecondPageBroken(FakeVision):
         def invoke(self, messages):

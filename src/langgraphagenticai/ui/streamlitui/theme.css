@@ -1221,6 +1221,16 @@ div[class*="st-key-histitem_"] button > div > span{ gap: 8px !important; }
    (e.g. while a newly attached PDF is being read) instead of lingering greyed out */
 .stMain [data-stale="true"]:has([data-testid="stAlert"]){ display: none; }
 
+/* "Reading report.pdf…" while an attached PDF is read (pdf_upload._reading_card) */
+.pdf-reading{ display: flex; align-items: center; gap: 14px; width: fit-content; max-width: 100%;
+    margin: 24vh auto 0 auto; padding: 14px 20px; border-radius: 14px; animation: fadeUp .2s ease both;
+    background: rgba(79,142,247,.08); border: 1px solid rgba(79,142,247,.28); color: var(--text-2); }
+.pdf-reading b{ display: block; color: #e8e8ee; font-weight: 600; font-size: 14.5px; }
+.pdf-reading span:not(.ring){ display: block; font-size: 12.5px; color: var(--text-3); }
+.pdf-reading .ring{ flex: none; width: 20px; height: 20px; border-radius: 50%;
+    border: 2px solid rgba(79,142,247,.25); border-top-color: var(--accent); animation: pdfSpin .8s linear infinite; }
+@keyframes pdfSpin{ to{ transform: rotate(360deg); } }
+
 /* ---------- PHONES: a one-line message box ---------- */
 /* Streamlit puts the text on one row and +, mic and send on a second row, which made the box about
    115px tall on a phone. Here everything sits on one line ([+] text [mic][send]) and grows only when
