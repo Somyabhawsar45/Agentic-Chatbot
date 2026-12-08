@@ -1,0 +1,12 @@
+# Lint rules that catch real bugs, not style: syntax/indentation errors (E4, E7, E9), undefined or
+# unused names (F), and common bug patterns (B: mutable defaults, loop-variable closures, ...).
+line-length = 120
+target-version = "py312"
+extend-exclude = ["evals/results"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "B"]
+ignore = [
+    "E402",   # imports after load_settings() in app.py are intentional
+    "B008",   # FastAPI's Depends()/Header() in default arguments is the framework's own pattern
+]

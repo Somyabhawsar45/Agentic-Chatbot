@@ -36,7 +36,7 @@ class RateLimiter:
 
     def __init__(self, env_name: str, default: int, window: float = 60.0, clock=time.monotonic):
         self.env_name, self.default, self.window, self.clock = env_name, default, window, clock
-        self._hits = defaultdict(deque)
+        self._hits: defaultdict[str, deque] = defaultdict(deque)
         self._lock = threading.Lock()
 
     def limit(self) -> int:

@@ -11,7 +11,7 @@ from src.langgraphagenticai.database import db_utils
 from src.langgraphagenticai.settings import (daily_message_limit, global_daily_limit, guest_message_limit,
                                              research_daily_limit)
 
-WEB_USECASES = ("Chatbot With Web", "AI News", "Deep Research")   # need a Tavily key
+WEB_USECASES = ("Chatbot With Web", "Deep Research")   # need a Tavily key
 OPTIONAL_WEB_USECASES = ("Netra Agent",)                          # web search if a key exists
 PDF_MODE = "Chat with PDF"                                        # "Ask Your Docs"
 # + in the chat box takes a PDF here. In Chat and Web Search a PDF opens a new Ask Your Docs chat.
@@ -24,7 +24,7 @@ RESEARCH_WRITER_MODEL = os.getenv("RESEARCH_WRITER_MODEL", "openai/gpt-oss-120b"
 # uncapped cache kept one graph per chat forever and memory grew until the app crashed.
 @st.cache_resource(show_spinner=False, max_entries=64, ttl=6 * 3600)
 def get_cached_graph(usecase: str, groq_model: str, groq_api_key: str, tavily_api_key: str = "", conversation_id=None):
-    llm_config = GroqLLM(user_contols_input={
+    llm_config = GroqLLM(user_controls_input={
         "selected_llm": "Groq",
         "selected_groq_model": groq_model,
         "GROQ_API_KEY": groq_api_key,
@@ -141,69 +141,62 @@ def _run_chat(user_input: dict, finish_sidebar=lambda: None):
     user_message = None
     image = None    # a picture attached to this message: {"uri", "thumb", "name"}
 
-    # AI News flow
-    if st.session_state.get("IsFetchButtonClicked", False):
-        user_message = st.session_state.get("timeframe")
-        st.session_state.IsFetchButtonClicked = False
-
-    # Chat-based flow
+    usecase_now = user_input.get("selected_usecase")
+    from src.langgraphagenticai import vision
+    file_types = (["pdf"] if usecase_now in PDF_USECASES else []) + \
+                 (vision.IMAGE_TYPES if usecase_now in IMAGE_USECASES else [])
+    if file_types:
+        # 📎 attach button and 🎙 mic inside the message box
+        # one fixed placeholder: changing it makes a new widget and loses the next message
+        # (the welcome screen shows its longer hint as an overlay, see welcome_box_text)
+        value = st.chat_input(CHAT_BOX_PLACEHOLDER, accept_file=True,
+                              file_type=file_types, accept_audio=True)
+        files = list(getattr(value, "files", None) or []) if value is not None else []
+        typed = (getattr(value, "text", None) or "").strip() if value is not None else ""
+        pictures = [f for f in files if vision.is_image(f.name)]
+        pdfs = [f for f in files if not vision.is_image(f.name)]
+        switched = bool(pdfs) and usecase_now != PDF_MODE
+        if switched:
+            # a PDF in Chat or Web Search: answer it in a new Ask Your Docs chat
+            from src.langgraphagenticai.ui.streamlitui.loadui import reset_conversation_state
+            reset_conversation_state()
+            st.session_state.selected_usecase_value = PDF_MODE
+            st.session_state.active_usecase = PDF_MODE
+            usecase_now = PDF_MODE
+            user_input["selected_usecase"] = PDF_MODE
+            if typed:
+                st.session_state.pending_prompt = typed
+            typed, pictures = "", []
+            value = None
+        if pdfs:
+            from src.langgraphagenticai.ui.streamlitui.pdf_upload import index_uploaded_pdf
+            indexed = index_uploaded_pdf(pdfs[0], usecase_now or "")
+            if indexed and switched:
+                st.session_state.pending_toast = (st.session_state.get("pending_toast") or "") + " · opened in Ask Your Docs"
+            # a question asked before any PDF was attached is answered now
+            waiting = st.session_state.pop("pdf_waiting_question", None) if indexed else None
+            if indexed and not pictures and not typed and not getattr(value, "audio", None):
+                if waiting:
+                    st.session_state.pending_prompt = waiting
+                st.rerun()  # file only: refresh so the top bar shows the 📎 chip
+        if pictures:
+            try:
+                uri, thumb = vision.prepare_image(pictures[0].getvalue())
+                image = {"uri": uri, "thumb": thumb, "name": pictures[0].name}
+            except vision.VisionError as e:
+                st.warning(str(e))
     else:
-        usecase_now = user_input.get("selected_usecase")
-        from src.langgraphagenticai import vision
-        file_types = (["pdf"] if usecase_now in PDF_USECASES else []) + \
-                     (vision.IMAGE_TYPES if usecase_now in IMAGE_USECASES else [])
-        if file_types:
-            # 📎 attach button and 🎙 mic inside the message box
-            # one fixed placeholder: changing it makes a new widget and loses the next message
-            # (the welcome screen shows its longer hint as an overlay, see welcome_box_text)
-            value = st.chat_input(CHAT_BOX_PLACEHOLDER, accept_file=True,
-                                  file_type=file_types, accept_audio=True)
-            files = list(getattr(value, "files", None) or []) if value is not None else []
-            typed = (getattr(value, "text", None) or "").strip() if value is not None else ""
-            pictures = [f for f in files if vision.is_image(f.name)]
-            pdfs = [f for f in files if not vision.is_image(f.name)]
-            switched = bool(pdfs) and usecase_now != PDF_MODE
-            if switched:
-                # a PDF in Chat or Web Search: answer it in a new Ask Your Docs chat
-                from src.langgraphagenticai.ui.streamlitui.loadui import reset_conversation_state
-                reset_conversation_state()
-                st.session_state.selected_usecase_value = PDF_MODE
-                st.session_state.active_usecase = PDF_MODE
-                usecase_now = PDF_MODE
-                user_input["selected_usecase"] = PDF_MODE
-                if typed:
-                    st.session_state.pending_prompt = typed
-                typed, pictures = "", []
-                value = None
-            if pdfs:
-                from src.langgraphagenticai.ui.streamlitui.pdf_upload import index_uploaded_pdf
-                indexed = index_uploaded_pdf(pdfs[0], usecase_now)
-                if indexed and switched:
-                    st.session_state.pending_toast = (st.session_state.get("pending_toast") or "") + " · opened in Ask Your Docs"
-                # a question asked before any PDF was attached is answered now
-                waiting = st.session_state.pop("pdf_waiting_question", None) if indexed else None
-                if indexed and not pictures and not typed and not getattr(value, "audio", None):
-                    if waiting:
-                        st.session_state.pending_prompt = waiting
-                    st.rerun()  # file only: refresh so the top bar shows the 📎 chip
-            if pictures:
-                try:
-                    uri, thumb = vision.prepare_image(pictures[0].getvalue())
-                    image = {"uri": uri, "thumb": thumb, "name": pictures[0].name}
-                except vision.VisionError as e:
-                    st.warning(str(e))
-        else:
-            value = st.chat_input(CHAT_BOX_PLACEHOLDER, accept_audio=True)
-        user_message = _message_from_input(value, user_input, finish_sidebar)
-        if image is not None and not user_message:
-            user_message = vision.DEFAULT_QUESTION   # a picture on its own: describe it
+        value = st.chat_input(CHAT_BOX_PLACEHOLDER, accept_audio=True)
+    user_message = _message_from_input(value, user_input, finish_sidebar)
+    if image is not None and not user_message:
+        user_message = vision.DEFAULT_QUESTION   # a picture on its own: describe it
 
-        # a starter card was clicked, or Regenerate / Edit sends a question again
-        if not user_message and st.session_state.get("pending_prompt"):
-            user_message = st.session_state.pending_prompt
-            st.session_state.pending_prompt = None
-            image = st.session_state.pop("pending_image", None) if usecase_now in IMAGE_USECASES else None
-        st.session_state.pop("pending_image", None)
+    # a starter card was clicked, or Regenerate / Edit sends a question again
+    if not user_message and st.session_state.get("pending_prompt"):
+        user_message = st.session_state.pending_prompt
+        st.session_state.pending_prompt = None
+        image = st.session_state.pop("pending_image", None) if usecase_now in IMAGE_USECASES else None
+    st.session_state.pop("pending_image", None)
 
     # The first message of a chat shows at once (limits and the model can take a few seconds to get
     # ready on the live server). The slot is always made, so the page keeps the same layout every run.
@@ -264,8 +257,8 @@ def _setup_graph(user_input: dict, user_message):
 
         graph = get_cached_graph(
             usecase,
-            user_input.get("selected_groq_model"),
-            user_input.get("GROQ_API_KEY"),
+            user_input.get("selected_groq_model") or "",
+            user_input.get("GROQ_API_KEY") or "",
             # Netra Agent: web search is optional — without a Tavily key it simply has no web tool
             tavily_api_key=user_input.get("TAVILY_API_KEY", "") if usecase in WEB_USECASES + OPTIONAL_WEB_USECASES else "",
             conversation_id=st.session_state.get("current_conversation_id") if usecase == "Chat with PDF" else None,

@@ -32,7 +32,7 @@ def builtin_tavily_keys() -> list:
     return keys
 
 
-def tavily_key_pool(api_key: str = None) -> list:
+def tavily_key_pool(api_key: str | None = None) -> list:
     """The keys to try, in order. No key given (or one of the app's): all of the app's keys."""
     pool = builtin_tavily_keys()
     if not api_key or api_key in pool:
@@ -43,10 +43,10 @@ def tavily_key_pool(api_key: str = None) -> list:
 class RotatingTavilyClient:
     """Same .search() as TavilyClient, but moves on to the next key when one runs out."""
 
-    def __init__(self, api_key: str = None, client_factory=TavilyClient):
+    def __init__(self, api_key: str | None = None, client_factory=TavilyClient):
         self.keys = tavily_key_pool(api_key)
         self._factory = client_factory
-        self._clients = {}
+        self._clients: dict = {}
         self._current = 0
         self._lock = threading.Lock()
 

@@ -1,0 +1,47 @@
+{"id": "h01", "doc": "halcyon_report.txt", "type": "answerable", "question": "What was Halcyon's profit after tax in 2023?", "expected_pages": [3], "expected_facts": ["457"]}
+{"id": "h02", "doc": "halcyon_report.txt", "type": "answerable", "question": "What was the EBITDA margin in 2022?", "expected_pages": [3], "expected_facts": ["17.6"]}
+{"id": "h03", "doc": "halcyon_report.txt", "type": "answerable", "question": "How much income did the home care business bring in during 2024?", "expected_pages": [4], "expected_facts": ["316"]}
+{"id": "h04", "doc": "halcyon_report.txt", "type": "answerable", "question": "Which segment grew fastest in 2024, and by how much?", "expected_pages": [4], "expected_facts": ["home care", "34.5"]}
+{"id": "h05", "doc": "halcyon_report.txt", "type": "answerable", "question": "What was bed occupancy in the second quarter of 2024?", "expected_pages": [5], "expected_facts": ["67"]}
+{"id": "h06", "doc": "halcyon_report.txt", "type": "answerable", "question": "What was EBITDA in Q3 2024?", "expected_pages": [5], "expected_facts": ["322"]}
+{"id": "h07", "doc": "halcyon_report.txt", "type": "answerable", "question": "How many beds does the Nagpur hospital have?", "expected_pages": [6], "expected_facts": ["200"]}
+{"id": "h08", "doc": "halcyon_report.txt", "type": "answerable", "question": "When did Halcyon Pune Hadapsar open?", "expected_pages": [6], "expected_facts": ["2020"]}
+{"id": "h09", "doc": "halcyon_report.txt", "type": "answerable", "question": "Which hospital did Halcyon acquire in 2024, and in which city?", "expected_pages": [2, 6], "expected_facts": ["Lotus", "Belagavi"]}
+{"id": "h10", "doc": "halcyon_report.txt", "type": "answerable", "question": "Who chairs the board?", "expected_pages": [2], "expected_facts": ["Rhea Kapoor"]}
+{"id": "h11", "doc": "halcyon_report.txt", "type": "answerable", "question": "What final dividend per share was paid for 2023?", "expected_pages": [2], "expected_facts": ["3.75"]}
+{"id": "h12", "doc": "halcyon_report.txt", "type": "answerable", "question": "What was the hospital-acquired infection rate in 2023?", "expected_pages": [7], "expected_facts": ["0.97"]}
+{"id": "h13", "doc": "halcyon_report.txt", "type": "answerable", "question": "How many robotic-assisted surgeries were performed in 2024?", "expected_pages": [7], "expected_facts": ["2,940"]}
+{"id": "h14", "doc": "halcyon_report.txt", "type": "answerable", "question": "What share of outpatient appointments were booked through the app?", "expected_pages": [8], "expected_facts": ["38"]}
+{"id": "h15", "doc": "halcyon_report.txt", "type": "answerable", "question": "What was nurse attrition in 2023?", "expected_pages": [9], "expected_facts": ["27"]}
+{"id": "h16", "doc": "halcyon_report.txt", "type": "answerable", "question": "How much rooftop solar capacity does the group have?", "expected_pages": [10], "expected_facts": ["4.8"]}
+{"id": "h17", "doc": "halcyon_report.txt", "type": "answerable", "question": "How much money did government health insurance schemes owe the group at year end?", "expected_pages": [11], "expected_facts": ["412"]}
+{"id": "h18", "doc": "halcyon_report.txt", "type": "answerable", "question": "Where will the new 300-bed hospital be built?", "expected_pages": [12], "expected_facts": ["Hubballi"]}
+{"id": "h19", "doc": "halcyon_report.txt", "type": "answerable", "question": "What is the capital expenditure budget for 2025?", "expected_pages": [12], "expected_facts": ["1,050"]}
+{"id": "h20", "doc": "halcyon_report.txt", "type": "answerable", "question": "How many nurses does Halcyon employ?", "expected_pages": [1], "expected_facts": ["4,950"]}
+{"id": "h21", "doc": "halcyon_report.txt", "type": "answerable", "question": "What was net debt at the end of 2022?", "expected_pages": [3], "expected_facts": ["630"]}
+{"id": "v01", "doc": "vireo_manual.txt", "type": "answerable", "question": "What does error E312 mean?", "expected_pages": [5], "expected_facts": ["verification"]}
+{"id": "v02", "doc": "vireo_manual.txt", "type": "answerable", "question": "How do I fix error code E115?", "expected_pages": [5], "expected_facts": ["password"]}
+{"id": "v03", "doc": "vireo_manual.txt", "type": "answerable", "question": "Which error code means the satellite firmware doesn't match?", "expected_pages": [5], "expected_facts": ["E207"]}
+{"id": "v04", "doc": "vireo_manual.txt", "type": "answerable", "question": "What does a pulsing yellow light mean?", "expected_pages": [4], "expected_facts": ["no internet"]}
+{"id": "v05", "doc": "vireo_manual.txt", "type": "answerable", "question": "The light is solid yellow. What is wrong?", "expected_pages": [4], "expected_facts": ["weak"]}
+{"id": "v06", "doc": "vireo_manual.txt", "type": "answerable", "question": "How long do I hold the reset button to erase all settings?", "expected_pages": [7], "expected_facts": ["12"]}
+{"id": "v07", "doc": "vireo_manual.txt", "type": "answerable", "question": "What happens if I press the reset button only briefly?", "expected_pages": [7], "expected_facts": ["restart"]}
+{"id": "v08", "doc": "vireo_manual.txt", "type": "answerable", "question": "How many guest devices can connect?", "expected_pages": [6], "expected_facts": ["30"]}
+{"id": "v09", "doc": "vireo_manual.txt", "type": "answerable", "question": "How fast is the WireGuard VPN connection?", "expected_pages": [6], "expected_facts": ["900"]}
+{"id": "v10", "doc": "vireo_manual.txt", "type": "answerable", "question": "How much RAM does the X2 have?", "expected_pages": [2], "expected_facts": ["1 GB|1GB"]}
+{"id": "v11", "doc": "vireo_manual.txt", "type": "answerable", "question": "How heavy is one unit?", "expected_pages": [2], "expected_facts": ["610"]}
+{"id": "v12", "doc": "vireo_manual.txt", "type": "answerable", "question": "How long is the warranty if I register the router in the app within 30 days?", "expected_pages": [9], "expected_facts": ["3|three"]}
+{"id": "v13", "doc": "vireo_manual.txt", "type": "answerable", "question": "Which warranty clause excludes damage from power surges?", "expected_pages": [9], "expected_facts": ["9.3"]}
+{"id": "v14", "doc": "vireo_manual.txt", "type": "answerable", "question": "How long are batteries in remote accessories covered?", "expected_pages": [9], "expected_facts": ["6|six"]}
+{"id": "v15", "doc": "vireo_manual.txt", "type": "answerable", "question": "What is the highest room temperature the unit can be used in?", "expected_pages": [8], "expected_facts": ["40"]}
+{"id": "v16", "doc": "vireo_manual.txt", "type": "answerable", "question": "How often are firmware updates released?", "expected_pages": [10], "expected_facts": ["8|eight"]}
+{"id": "v17", "doc": "vireo_manual.txt", "type": "answerable", "question": "How far from the main unit should I place a satellite?", "expected_pages": [3], "expected_facts": ["two rooms"]}
+{"id": "v18", "doc": "vireo_manual.txt", "type": "answerable", "question": "What is the model number of the three-pack?", "expected_pages": [1], "expected_facts": ["VX2-3"]}
+{"id": "v19", "doc": "vireo_manual.txt", "type": "answerable", "question": "At what internal temperature does error E501 appear?", "expected_pages": [5], "expected_facts": ["85"]}
+{"id": "hu1", "doc": "halcyon_report.txt", "type": "unanswerable", "question": "What was Halcyon's share price at the end of 2024?"}
+{"id": "hu2", "doc": "halcyon_report.txt", "type": "unanswerable", "question": "Who is Halcyon's Chief Financial Officer?"}
+{"id": "hu3", "doc": "halcyon_report.txt", "type": "unanswerable", "question": "How many ambulances does the group operate?"}
+{"id": "hu4", "doc": "halcyon_report.txt", "type": "unanswerable", "question": "What was the group's total income in 2021?"}
+{"id": "vu1", "doc": "vireo_manual.txt", "type": "unanswerable", "question": "What is the retail price of the Vireo X2?"}
+{"id": "vu2", "doc": "vireo_manual.txt", "type": "unanswerable", "question": "What is the customer support phone number?"}
+{"id": "vu3", "doc": "vireo_manual.txt", "type": "unanswerable", "question": "Which mobile networks does the X2 support for 5G backup?"}

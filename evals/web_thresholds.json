@@ -1,0 +1,7 @@
+{
+  "_note": "Minimums just below the measured baseline (gpt-oss-20b + Tavily, 25 settled-answer questions). Raise them as the system improves.",
+  "web_accuracy": 0.90,
+  "web_citation_rate": 0.90,
+  "two_source_rate": 0.85,
+  "clean_source_rate": 0.95
+}

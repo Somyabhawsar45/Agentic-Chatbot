@@ -1,0 +1,25 @@
+{"id": "w01", "question": "Who won the 2023 ICC Men's Cricket World Cup?", "expected_facts": ["Australia"]}
+{"id": "w02", "question": "Which team was the runner-up in the 2023 ICC Men's Cricket World Cup final?", "expected_facts": ["India"]}
+{"id": "w03", "question": "Which country won the 2024 ICC Men's T20 World Cup?", "expected_facts": ["India"]}
+{"id": "w04", "question": "Who won the 2025 ICC Champions Trophy?", "expected_facts": ["India"]}
+{"id": "w05", "question": "Which team won IPL 2025?", "expected_facts": ["Royal Challengers|RCB"]}
+{"id": "w06", "question": "Who won the 2022 FIFA World Cup?", "expected_facts": ["Argentina"]}
+{"id": "w07", "question": "Which country won UEFA Euro 2024?", "expected_facts": ["Spain"]}
+{"id": "w08", "question": "Who won the 2024 Copa America?", "expected_facts": ["Argentina"]}
+{"id": "w09", "question": "Which city hosted the 2024 Summer Olympics?", "expected_facts": ["Paris"]}
+{"id": "w10", "question": "Who won the 2024 Nobel Prize in Physics?", "expected_facts": ["Hopfield", "Hinton"]}
+{"id": "w11", "question": "Who won the 2024 Nobel Prize in Chemistry?", "expected_facts": ["Baker", "Hassabis", "Jumper"]}
+{"id": "w12", "question": "Who won the 2025 Nobel Peace Prize?", "expected_facts": ["Machado"]}
+{"id": "w13", "question": "Which film won Best Picture at the 2024 Academy Awards?", "expected_facts": ["Oppenheimer"]}
+{"id": "w14", "question": "Which film won Best Picture at the 2025 Academy Awards?", "expected_facts": ["Anora"]}
+{"id": "w15", "question": "Who won the men's singles title at Wimbledon 2024?", "expected_facts": ["Alcaraz"]}
+{"id": "w16", "question": "Who won the men's singles title at Wimbledon 2025?", "expected_facts": ["Sinner"]}
+{"id": "w17", "question": "Who won the men's singles at the 2025 Australian Open?", "expected_facts": ["Sinner"]}
+{"id": "w18", "question": "Who won the women's singles at the 2024 US Open tennis?", "expected_facts": ["Sabalenka"]}
+{"id": "w19", "question": "Who won the 2024 Formula 1 Drivers' Championship?", "expected_facts": ["Verstappen"]}
+{"id": "w20", "question": "Which team won Super Bowl LIX?", "expected_facts": ["Eagles"]}
+{"id": "w21", "question": "Who won the 2024 Ballon d'Or (men's)?", "expected_facts": ["Rodri"]}
+{"id": "w22", "question": "Who won the 2025 Ballon d'Or (men's)?", "expected_facts": ["Dembele|Dembélé"]}
+{"id": "w23", "question": "Who won the 2024 United States presidential election?", "expected_facts": ["Trump"]}
+{"id": "w24", "question": "Who won the 2023 ICC World Test Championship final?", "expected_facts": ["Australia"]}
+{"id": "w25", "question": "Who won the 2025 ICC World Test Championship final?", "expected_facts": ["South Africa"]}

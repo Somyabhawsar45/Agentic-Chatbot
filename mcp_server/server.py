@@ -58,7 +58,7 @@ _guard = _guard_with(ToolError)
 _guard_resource = _guard_with(ResourceError)
 
 
-def create_server(docs: DocumentStore = None, memory: MemoryStore = None, web: WebSearch = None) -> MCPServer:
+def create_server(docs: DocumentStore | None = None, memory: MemoryStore | None = None, web: WebSearch | None = None) -> MCPServer:
     """Build the server. Stores can be injected (tests use fakes); defaults come from the environment."""
     docs = docs or DocumentStore()
     memory = memory or MemoryStore(docs.docs_dir / ".netra-memory.json")

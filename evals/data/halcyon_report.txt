@@ -1,0 +1,93 @@
+=== PAGE 1 ===
+HALCYON HEALTHCARE GROUP
+Annual Report 2024 (calendar year ended 31 December 2024)
+
+[This is a fictional document written to test the Netra AI evaluation harness. All names, places and figures are invented.]
+
+Halcyon Healthcare Group runs multi-speciality hospitals, diagnostic centres and a home-care service in western and southern India. The group was formed in 2009 when Saraswati Hospitals merged with Coastline Diagnostics. Its registered office is in Kochi. At the end of 2024 the group operated 14 hospitals with 3,860 licensed beds, 62 diagnostic centres and home-care teams in 9 cities. The group employed 11,420 people, of whom 2,180 were doctors and 4,950 were nurses.
+
+=== PAGE 2 ===
+Letter from the Chair
+Dear shareholders, 2024 was the year Halcyon became a truly two-region group. We opened Halcyon Mysuru in March and Halcyon Nashik in September, and we completed the purchase of Lotus Mother & Child Hospital in Belagavi in November. Our Chair since 2021 has been Dr. Rhea Kapoor, and our Managing Director and Chief Executive Officer is Arjun Menon, who joined from Coastline Diagnostics in 2016 and took the top role in 2022. The Board recommends a final dividend of INR 4.50 per share, up from INR 3.75 per share for 2023.
+
+=== PAGE 3 ===
+Financial summary (INR crore)
+
+Metric                         2024      2023      2022
+Total income                   6,315     5,402     4,611
+EBITDA                         1,231     1,004       812
+EBITDA margin                  19.5%     18.6%     17.6%
+Profit after tax                 588       457       349
+Capital expenditure              942       610       455
+Net debt                         780       512       630
+
+Total income grew 16.9% in 2024. Profit after tax grew 28.7%, helped by lower finance costs in the first half of the year. Capital expenditure rose sharply because of the two new hospitals and the Belagavi acquisition.
+
+=== PAGE 4 ===
+Income by segment, 2024 (INR crore)
+
+Segment                 Income    Share    Growth vs 2023
+Hospitals               4,862     77.0%    15.1%
+Diagnostics               884     14.0%    21.8%
+Home care                 316      5.0%    34.5%
+Pharmacy & other          253      4.0%    12.4%
+
+Home care was the fastest-growing segment, driven by post-surgical nursing packages in Bengaluru, Pune and Kochi. Diagnostics growth came from 11 new collection centres and higher test volumes per centre.
+
+=== PAGE 5 ===
+Quarterly performance, 2024 (INR crore)
+
+Quarter    Total income    EBITDA    Occupancy
+Q1         1,452           268       64%
+Q2         1,538           297       67%
+Q3         1,611           322       71%
+Q4         1,714           344       69%
+
+Occupancy peaked in Q3 because of the monsoon season's higher admissions for infectious diseases. Q4 income was the highest of the year, partly from the first two months of Lotus Mother & Child Hospital.
+
+=== PAGE 6 ===
+Hospital network at 31 December 2024
+
+Hospital                         City         Beds    Opened
+Halcyon Kochi Central            Kochi         520    2009
+Halcyon Ernakulam                Kochi         310    2012
+Halcyon Thrissur                 Thrissur      280    2013
+Halcyon Kozhikode                Kozhikode     260    2014
+Halcyon Mangaluru                Mangaluru     240    2015
+Halcyon Bengaluru Whitefield     Bengaluru     410    2016
+Halcyon Bengaluru Jayanagar      Bengaluru     230    2018
+Halcyon Pune Baner               Pune          360    2019
+Halcyon Pune Hadapsar            Pune          180    2020
+Halcyon Nagpur                   Nagpur        200    2021
+Halcyon Goa                      Panaji        150    2022
+Halcyon Mysuru                   Mysuru        250    2024
+Halcyon Nashik                   Nashik        220    2024
+Lotus Mother & Child (acquired)  Belagavi       50    2024
+
+=== PAGE 7 ===
+Clinical quality
+The group tracks a small set of quality measures across all hospitals. In 2024 the hospital-acquired infection rate was 0.82 per 1,000 patient days (2023: 0.97). The 30-day readmission rate was 4.1% (2023: 4.6%). Average length of stay fell to 3.9 days from 4.2 days. Twelve of the fourteen hospitals hold national quality accreditation; Halcyon Nashik and Lotus Mother & Child are expected to be accredited in 2025. The group performed 41,300 surgeries in 2024, including 2,940 robotic-assisted procedures, a programme that began at Halcyon Bengaluru Whitefield in 2022.
+
+=== PAGE 8 ===
+Patients and digital services
+Halcyon served 1.92 million outpatient visits and 286,000 inpatient admissions in 2024. The Halcyon Care app reached 1.1 million registered users, and 38% of outpatient appointments were booked through it. Teleconsultations totalled 214,000, mostly in cardiology, dermatology and endocrinology follow-ups. The average rating of the app on the two main app stores was 4.6 out of 5.
+
+=== PAGE 9 ===
+People
+Attrition among nurses fell to 21% in 2024 from 27% in 2023, after the group introduced a two-year residency programme with guaranteed placement. The Halcyon School of Nursing in Thrissur admitted its first batch of 120 students in August 2024. Women made up 61% of the total workforce and 34% of senior management. The group recorded 3 lost-time injuries per million hours worked.
+
+=== PAGE 10 ===
+Environment
+Energy use per bed fell 6% compared with 2023. Rooftop solar capacity reached 4.8 MW across nine sites, supplying 14% of the group's electricity. Biomedical waste was handled by licensed operators at every site; the group generated 1,140 tonnes of biomedical waste in 2024. Water recycling plants at Kochi Central and Pune Baner recycled 210 million litres during the year.
+
+=== PAGE 11 ===
+Principal risks
+1. Regulation of prices for medical devices and essential medicines could reduce pharmacy margins.
+2. Shortages of specialist nurses and anaesthetists could delay the opening of new beds.
+3. A major cyber incident could disrupt the hospital information system and the Halcyon Care app.
+4. Delays in payments from government health insurance schemes increase working capital needs; receivables from these schemes were INR 412 crore at year end.
+5. Integration of acquired hospitals may take longer and cost more than planned.
+
+=== PAGE 12 ===
+Outlook for 2025
+Management plans to add about 450 beds in 2025, mainly through a new 300-bed hospital in Hubballi (planned to open in the fourth quarter) and expansions at Mysuru and Nagpur. Capital expenditure is budgeted at INR 1,050 crore. The group targets an EBITDA margin of 20% to 21% for 2025 and expects net debt to peak during the year before falling in 2026.

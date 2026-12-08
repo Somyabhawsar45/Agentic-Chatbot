@@ -1,6 +1,6 @@
 import json
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
 # Max tool-calling rounds per user question. Some models (e.g. gpt-oss on Groq)
 # keep re-searching forever; after this many rounds the LLM must answer.
@@ -48,7 +48,7 @@ def _text(content) -> str:
 
 def without_tool_calls(messages: list) -> list:
     """Copy of the conversation where tool calls and tool results are plain text (same information)."""
-    plain = []
+    plain: list[BaseMessage] = []
     for m in messages:
         if isinstance(m, ToolMessage):
             plain.append(HumanMessage(content=f"[Result from {getattr(m, 'name', None) or 'tool'}]\n{_text(m.content)}"))

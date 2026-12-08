@@ -16,6 +16,21 @@ from evals import metrics
 
 DATA_DIR = Path(__file__).parent / "data"
 EVAL_CONVERSATION_ID = "eval-meridian"   # not a numeric DB id -> served from the in-memory index cache
+DEFAULT_DOC = "meridian_report.txt"
+QUESTION_SETS = {"golden": "golden.jsonl", "hard": "hard_golden.jsonl"}
+
+
+def conversation_id_for(doc: str) -> str:
+    """Each test document gets its own index, like each uploaded PDF in the app."""
+    return EVAL_CONVERSATION_ID if doc == DEFAULT_DOC else f"eval-{Path(doc).stem}"
+
+
+def load_question_sets(names) -> list:
+    """Cases from one or more question sets ("golden", "hard")."""
+    cases = []
+    for name in names:
+        cases += load_cases(DATA_DIR / QUESTION_SETS[name])
+    return cases
 _PAGE_MARKER = re.compile(r"^=== PAGE (\d+) ===\s*$", re.MULTILINE)
 
 
@@ -31,12 +46,13 @@ def load_cases(path: Path = DATA_DIR / "golden.jsonl") -> list:
     return [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-def build_index(embeddings, pages: list, conversation_id: str = EVAL_CONVERSATION_ID) -> int:
+def build_index(embeddings, pages: list, conversation_id: str = EVAL_CONVERSATION_ID,
+                source: str = DEFAULT_DOC) -> int:
     """Index the pages exactly like the app does and register them for retrieval. Returns chunk count."""
     from langchain_community.vectorstores import FAISS
     from src.langgraphagenticai.rag import pdf_rag_utils
 
-    texts, metadatas = pdf_rag_utils.chunk_pages(pages, source="meridian_report.txt")
+    texts, metadatas = pdf_rag_utils.chunk_pages(pages, source=source)
     vectorstore = FAISS.from_texts(texts, embeddings, metadatas=metadatas)
     pdf_rag_utils._cache_put(str(conversation_id), vectorstore)
     return len(texts)
@@ -71,15 +87,16 @@ def judge_faithfulness(judge_llm, context: str, answer: str) -> bool:
     return str(getattr(reply, "content", reply)).strip().upper().startswith("YES")
 
 
-def run_case(case: dict, node, k: int, judge_llm=None, tracker: UsageTracker = None) -> dict:
+def run_case(case: dict, node, k: int, judge_llm=None, tracker: UsageTracker | None = None) -> dict:
     from src.langgraphagenticai.rag import pdf_rag_utils
 
+    conversation_id = conversation_id_for(case.get("doc", DEFAULT_DOC))
     result = {"id": case["id"], "type": case["type"], "question": case["question"]}
     started = time.perf_counter()
     tokens_before = tracker.total_tokens if tracker else 0
     try:
         if node is None:   # retrieval-only run: no LLM
-            passages = pdf_rag_utils.retrieve(EVAL_CONVERSATION_ID, case["question"], k=k)
+            passages = pdf_rag_utils.retrieve(conversation_id, case["question"], k=k)
             answer = ""
         else:
             output = node.process({"messages": [HumanMessage(content=case["question"])]})
@@ -109,7 +126,7 @@ def run_case(case: dict, node, k: int, judge_llm=None, tracker: UsageTracker = N
     return result
 
 
-def run_eval(llm, embeddings, cases: list, k: int = 4, judge_llm=None, pages: list = None,
+def run_eval(llm, embeddings, cases: list, k: int = 4, judge_llm=None, pages: list | None = None,
              on_case=None, pause_s: float = 0.0) -> dict:
     """
     Returns {"summary": {...}, "results": [...]}. Pass llm=None for a retrieval-only run.
@@ -117,12 +134,17 @@ def run_eval(llm, embeddings, cases: list, k: int = 4, judge_llm=None, pages: li
     """
     from src.langgraphagenticai.nodes.pdf_rag_node import PdfRagNode
 
-    chunks = build_index(embeddings, pages or load_pages())
+    docs = list(dict.fromkeys(case.get("doc", DEFAULT_DOC) for case in cases)) or [DEFAULT_DOC]
+    chunks = 0
+    for doc in docs:
+        doc_pages = pages if (pages is not None and doc == DEFAULT_DOC) else load_pages(DATA_DIR / doc)
+        chunks += build_index(embeddings, doc_pages, conversation_id_for(doc), source=doc)
     tracker = UsageTracker(llm) if llm is not None else None
-    node = PdfRagNode(tracker, EVAL_CONVERSATION_ID) if tracker else None
+    nodes = {doc: PdfRagNode(tracker, conversation_id_for(doc)) if tracker else None for doc in docs}
 
     results = []
     for case in cases:
+        node = nodes[case.get("doc", DEFAULT_DOC)]
         result = run_case(case, node, k, judge_llm=judge_llm, tracker=tracker)
         results.append(result)
         if on_case:
@@ -131,5 +153,6 @@ def run_eval(llm, embeddings, cases: list, k: int = 4, judge_llm=None, pages: li
             time.sleep(pause_s)
     summary = metrics.aggregate(results)
     summary["chunks_indexed"] = chunks
+    summary["documents"] = len(docs)
     summary["k"] = k
     return {"summary": summary, "results": results}

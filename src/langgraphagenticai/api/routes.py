@@ -62,7 +62,7 @@ def course_doubt(req: CourseDoubtRequest):
         response = get_llm().invoke(course_prompt("\n\n".join(chunks), req.question))
     except Exception:
         # Groq down or rate-limited: a clear 503, never a 500 with a stack trace
-        raise HTTPException(status_code=503, detail="AI service is busy, please try again shortly.")
+        raise HTTPException(status_code=503, detail="AI service is busy, please try again shortly.") from None
     return ChatResponse(answer=response.content, session_id=req.session_id)
 
 
@@ -72,5 +72,5 @@ def index_course(req: IndexCourseRequest):
     try:
         stored = build_index_from_text(req.content, req.course_id)
     except ValueError as e:  # empty or oversized content
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from None
     return {"success": True, "message": "Course indexed successfully", "stored": stored}

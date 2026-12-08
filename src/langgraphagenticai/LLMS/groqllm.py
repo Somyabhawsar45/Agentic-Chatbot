@@ -70,8 +70,8 @@ def build_llm(api_key: str, model: str, patient: bool = False):
 
 
 class GroqLLM:
-    def __init__(self, user_contols_input):
-        self.user_controls_input = user_contols_input
+    def __init__(self, user_controls_input):
+        self.user_controls_input = user_controls_input
 
     def get_llm_model(self):
         try:
@@ -86,5 +86,5 @@ class GroqLLM:
                             patient=bool(self.user_controls_input.get("patient")))
 
         except Exception as e:
-            raise ValueError(f"Error Occurred With Exception: {e}")
+            raise ValueError(f"Error Occurred With Exception: {e}") from e
         return llm

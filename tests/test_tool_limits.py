@@ -1,8 +1,6 @@
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
-from langchain_core.tools import tool
 
-from src.langgraphagenticai.nodes.chatbot_with_Tool_node import ChatbotWithToolNode
 from src.langgraphagenticai.nodes.tool_limits import (
     ANSWER_NOW, MAX_TOOL_ROUNDS, PLAIN_TEXT_ONLY, answer_without_tools, tool_rounds_this_turn,
     tools_exhausted, without_tool_calls,
@@ -75,23 +73,8 @@ def test_unrelated_errors_are_not_swallowed(fake_llm_factory):
         answer_without_tools(fake_llm_factory(responder), _exhausted_history())
 
 
-def test_web_chatbot_node_answers_without_tools_once_searches_are_used_up(fake_llm_factory):
-    @tool
-    def tavily_search(query: str) -> str:
-        """Search the web."""
-        return "unused"
-
-    llm = fake_llm_factory(lambda messages, bound: AIMessage(content="answer" if not bound else "STILL SEARCHING"))
-    node = ChatbotWithToolNode(llm).create_chatbot([tavily_search])
-    out = node({"messages": [SystemMessage(content="sys")] + _exhausted_history()})
-    assert out["messages"][0].content == "answer"
-    # and before the limit it still offers the tool
-    fresh = node({"messages": [HumanMessage(content="hi")]})
-    assert fresh["messages"][0].content == "STILL SEARCHING"
-
-
 def test_invoke_plain_retries_when_groq_says_the_model_called_a_tool():
-    from langchain_core.messages import AIMessage, SystemMessage
+    from langchain_core.messages import AIMessage
     from src.langgraphagenticai.nodes.tool_limits import invoke_plain
 
     class Flaky:

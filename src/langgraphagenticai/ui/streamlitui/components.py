@@ -224,7 +224,7 @@ _HL_FROM, _HL_TO = (0x9D, 0xC0, 0xFF), (0x4F, 0x8E, 0xF7)   # the greeting's lig
 
 def _blend(i: int, n: int) -> str:
     t = i / max(1, n - 1)
-    return "#" + "".join(f"{round(a + (b - a) * t):02x}" for a, b in zip(_HL_FROM, _HL_TO))
+    return "#" + "".join(f"{round(a + (b - a) * t):02x}" for a, b in zip(_HL_FROM, _HL_TO, strict=True))
 
 
 def typed_html(plain: str, highlight: str = "", step_ms: int = 38, start_ms: int = 250) -> str:
@@ -351,7 +351,7 @@ def friendly_trace_label(label: str) -> str:
     return label[:match.start()] + match.group(1) + ", ".join(names)
 
 
-def tool_result_status(tool_name: str, results: int = 0) -> str:
+def tool_result_status(tool_name: str | None, results: int = 0) -> str:
     """The line shown once a tool has finished and the answer is being written."""
     if (tool_name or "").startswith("tavily") and results:
         return f"Reading {results} source{'s' if results != 1 else ''}…"
@@ -408,7 +408,7 @@ class Typewriter:
         self.last = now
         self.render(self.text[:self.shown], False)
 
-    def finish(self, text: str = None):
+    def finish(self, text: str | None = None):
         """Type out whatever is still hidden, then draw the final text."""
         if text is not None:
             if not text.startswith(self.text[:self.shown]):
@@ -442,7 +442,7 @@ _PAGE_REF = re.compile(r"\b(?:pp?\.|pages?)\s*(\d+(?:\s*(?:[-–,]|and)\s*\d+)*)
 
 def cited_pages(answer: str) -> set:
     """Page numbers the answer itself cites: "(p. 2)", "pp. 3–5", "page 4 and 6" -> {2, 3, 4, 5, 6}."""
-    pages = set()
+    pages: set = set()
     for group in _PAGE_REF.findall(answer or ""):
         numbers = [int(n) for n in re.findall(r"\d+", group)]
         if re.search(r"\d\s*[-–]\s*\d", group) and len(numbers) == 2 and 0 < numbers[1] - numbers[0] <= 20:
@@ -539,14 +539,14 @@ class ResearchProgress:
     ]
     MAX_CARDS = 6
 
-    def __init__(self, total: int = 0, resumed: bool = False, plan: list = None):
+    def __init__(self, total: int = 0, resumed: bool = False, plan: list | None = None):
         self.plan = [str(q) for q in (plan or [])]
         self.total = total or len(self.plan)
         self.researched = 0
-        self.done_queries = set()
+        self.done_queries: set = set()
         self.revisions = 0
         self.done = {"planner", "human_review"} if resumed else set()
-        self.active = "researcher" if resumed else "planner"
+        self.active: str | None = "researcher" if resumed else "planner"
         self.waiting = False
         self.finished = False
 
@@ -595,7 +595,7 @@ class ResearchProgress:
             "writer": "Writing the report…" if not self.revisions else f"Revising the report (round {self.revisions + 1})…",
             "critic": "A critic is reviewing the draft…",
             "finalize": "Finishing up…",
-        }.get(self.active, "Working…")
+        }.get(self.active or "", "Working…")
 
     # ---------------- drawing ----------------
     def _state(self, stage: str) -> str:

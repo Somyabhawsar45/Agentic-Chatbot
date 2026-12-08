@@ -19,13 +19,13 @@ def _mark(value):
     return "n/a" if value is None else ("✅" if value else "❌")
 
 
-def to_markdown(summary: dict, results: list, meta: dict, failures: list = None) -> str:
+def to_markdown(summary: dict, results: list, meta: dict, failures: list | None = None) -> str:
     lines = ["# Netra RAG evaluation", ""]
     lines.append(" · ".join(f"**{k}:** {v}" for k, v in meta.items() if v not in (None, "")))
     lines += [
         "",
         f"{summary['answerable']} answerable + {summary['unanswerable']} unanswerable questions "
-        f"on a {summary.get('chunks_indexed', '?')}-chunk sample report (top-{summary.get('k', '?')} retrieval).",
+        f"across {summary.get('documents', 1)} sample document(s), {summary.get('chunks_indexed', '?')} chunks (top-{summary.get('k', '?')} retrieval).",
         "",
         "| Metric | Score | Meaning |",
         "|---|---|---|",

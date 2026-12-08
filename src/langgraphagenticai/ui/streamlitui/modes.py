@@ -1,7 +1,7 @@
 """Everything the UI shows about each mode, in one place."""
 
 # internal value -> display info
-MODES = {
+MODES: dict[str, dict] = {
     "Basic Chatbot": {
         "icon": "chat",
         "label": "Chat",

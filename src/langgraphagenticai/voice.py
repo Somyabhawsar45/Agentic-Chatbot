@@ -40,6 +40,8 @@ def transcribe(audio_bytes: bytes, api_keys: list, filename: str = "voice.wav", 
         if not text:
             raise VoiceError("I couldn't hear anything in that recording. Try again a little closer to the mic.")
         return text
+    if last_error is None:      # not reachable (no keys is handled above); keeps the type checker exact
+        raise VoiceError("Voice input isn't available right now. Type your message instead.")
     raise last_error
 
 

@@ -14,18 +14,6 @@ class State(TypedDict):
     citations: list   # PDF passages used for the latest answer: {"text", "page", "source"}
 
 
-class AINewsState(TypedDict, total=False):
-    """
-    State for the AI News pipeline. Every intermediate value lives here (not on
-    the node object), so concurrent users of the shared, cached graph can't
-    overwrite each other's data.
-    """
-    messages: Annotated[List, add_messages]
-    frequency: str
-    news_data: list
-    summary: str
-
-
 class ResearchState(TypedDict, total=False):
     """
     State for the Deep Research multi-agent graph.

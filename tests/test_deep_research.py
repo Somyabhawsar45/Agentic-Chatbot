@@ -92,3 +92,52 @@ def test_writer_gets_a_big_token_budget_and_flags_a_cut_off_report():
     assert "shortened" not in out["draft"]
     cut = ResearchTeam(Recorder("length")).writer({"topic": "t", "findings": []})
     assert cut["draft"].endswith("*(This report was shortened to fit the length limit.)*")
+
+
+# ---------------- citation check ----------------
+from src.langgraphagenticai.nodes.research_nodes import normalize_url, verify_citations  # noqa: E402
+
+READ = ["https://www.reuters.com/markets/ev-sales-2025/", "https://iea.org/reports/global-ev-outlook"]
+
+
+def test_normalize_url_ignores_scheme_www_fragment_and_trailing_slash():
+    assert normalize_url("https://www.Reuters.com/a/#top") == normalize_url("http://reuters.com/a") == "reuters.com/a"
+
+
+def test_links_to_pages_the_researchers_read_are_kept():
+    report = "Sales grew 25% ([Reuters](https://reuters.com/markets/ev-sales-2025)). See https://iea.org/reports/global-ev-outlook."
+    clean, removed = verify_citations(report, READ)
+    assert clean == report and removed == 0
+
+
+def test_made_up_links_are_removed_but_their_text_stays():
+    report = "Prices fell ([Bloomberg](https://bloomberg.com/made-up-story)) and https://fake.example/x said so."
+    clean, removed = verify_citations(report, READ)
+    assert removed == 2
+    assert "bloomberg.com" not in clean and "fake.example" not in clean
+    assert "Prices fell (Bloomberg)" in clean
+
+
+def test_source_list_entries_left_without_a_link_are_dropped():
+    report = "\n".join([
+        "## Summary", "- Point one", "",
+        "## Sources",
+        "- [Reuters](https://www.reuters.com/markets/ev-sales-2025/)",
+        "- [Invented](https://invented.example/page)",
+        "1. Another invented one https://nowhere.example",
+    ])
+    clean, removed = verify_citations(report, READ)
+    assert removed == 2
+    assert "- Point one" in clean                      # lists outside Sources are untouched
+    assert "Reuters" in clean and "Invented" not in clean and "Another invented" not in clean
+
+
+def test_finalize_checks_links_against_the_findings():
+    from src.langgraphagenticai.nodes.research_nodes import ResearchTeam
+    team = ResearchTeam.__new__(ResearchTeam)
+    state = {
+        "draft": "Fact ([A](https://a.org/1)) and ([B](https://b.org/2)).",
+        "findings": [{"query": "q", "notes": "n", "sources": [{"url": "https://a.org/1"}]}],
+    }
+    message = team.finalize(state)["messages"][0]
+    assert "https://a.org/1" in message.content and "b.org" not in message.content

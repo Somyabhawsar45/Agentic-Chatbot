@@ -135,7 +135,7 @@ export default function(component) {
 }
 """ % {"name": COOKIE}
 
-_saved_login = []
+_saved_login: list = []
 
 
 def _saved_login_component():
@@ -228,7 +228,8 @@ def sign_in_with_google_session() -> bool:
     """Google already confirmed who this is (st.user): open their Netra account. True if signed in."""
     if not google_signed_in():
         return False
-    session = account_for_google_user(st.user.get("email"), st.user.get("name"), st.user.get("email_verified", True))
+    session = account_for_google_user(str(st.user.get("email") or ""), str(st.user.get("name") or ""),
+                                      st.user.get("email_verified", True))
     if not session:
         return False
     st.session_state.authenticated_user = session
@@ -332,7 +333,7 @@ _housekeeping_lock = threading.Lock()
 _last_housekeeping = [0.0]
 
 
-def housekeeping_if_due(now: float = None, wait: bool = False) -> bool:
+def housekeeping_if_due(now: float | None = None, wait: bool = False) -> bool:
     """
     At most once an hour (per server): delete expired guests, tokens and limit rows. It runs when
     anyone opens the app, including the keep-alive visit every 10 minutes, so the database sees

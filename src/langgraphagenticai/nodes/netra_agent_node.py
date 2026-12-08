@@ -29,7 +29,12 @@ WEB_GUIDE = (
     "- Use `tavily_search` for current events, recent facts or prices. "
     "One search is usually enough; then answer from the results instead of searching again. "
     "A follow-up about something the earlier results didn't cover (another coin, team, company or "
-    "date) needs its own search: never guess a live number or reuse a time from earlier results."
+    "date) needs its own search: never guess a live number or reuse a time from earlier results.\n"
+    "- Answer from what the results say, not from memory. One search already returns several sites: "
+    "confirm key facts (winners, numbers, dates) across them instead of searching again, and check who "
+    "won vs lost and which year a page is about. If sources "
+    "disagree, say so in one line (\"Sources differ: A says X, B says Y\"). If the results don't answer "
+    "it, say so instead of guessing."
 )
 NO_WEB_GUIDE = (
     "- You can't browse the web here. For live facts (news, prices, scores, anything after your "
@@ -68,7 +73,7 @@ class NetraAgentNode:
     signed-in user for long-term memory).
     """
 
-    def __init__(self, llm, web_tools: list, pdf_tools: list, memory_tools: list = None):
+    def __init__(self, llm, web_tools: list, pdf_tools: list, memory_tools: list | None = None):
         self.llm = llm
         self.web_tools = web_tools
         self.pdf_tools = pdf_tools
@@ -112,5 +117,35 @@ class NetraAgentNode:
             response = answer_without_tools(self.llm, [system] + history)
         else:
             llm = self.llm.bind_tools(tools) if tools else self.llm
-            response = llm.invoke([system] + history)
+            try:
+                response = llm.invoke([system] + history)
+            except Exception as e:
+                if not is_bad_tool_call(e):
+                    raise
+                # gpt-oss sometimes sends a malformed tool call (e.g. a search with no query) and Groq
+                # rejects the whole request. Try once more; if it happens again, answer without tools.
+                try:
+                    response = llm.invoke([system] + history)
+                except Exception as again:
+                    if not is_bad_tool_call(again):
+                        raise
+                    response = answer_without_tools(self.llm, [system] + history)
+        if is_empty_answer(response):
+            # gpt-oss now and then ends a turn with no text and no tool call (all its tokens went to
+            # reasoning). Ask once more for a plain answer instead of showing an empty reply.
+            response = answer_without_tools(self.llm, [system] + history)
         return {"messages": [response]}
+
+
+def is_bad_tool_call(error: Exception) -> bool:
+    """Groq's rejection of a malformed tool call from the model (not a network or rate-limit error)."""
+    text = str(error).lower()
+    return "tool call validation failed" in text or "tool_use_failed" in text or "failed to call a function" in text
+
+
+def is_empty_answer(response) -> bool:
+    """A reply with no tool call and no visible text."""
+    if getattr(response, "tool_calls", None):
+        return False
+    content = getattr(response, "content", "")
+    return not (content.strip() if isinstance(content, str) else content)

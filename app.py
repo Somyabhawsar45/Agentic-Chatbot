@@ -13,10 +13,27 @@ load_settings()  # .env (local) / Streamlit secrets (cloud) -> os.environ, befor
 
 from src.langgraphagenticai.database import db_utils
 from src.langgraphagenticai import auth_session
-from src.langgraphagenticai.main import load_langgraph_agenticai_app
-from src.langgraphagenticai.rag.pdf_rag_utils import warm_up_in_background
 
-warm_up_in_background()   # once per server: load the PDF embedding model before anyone needs it
+
+@st.cache_resource(show_spinner=False)
+def start_background_preload() -> bool:
+    """
+    Once per server. The sign-in page needs none of the AI libraries (LangChain, LangGraph, Groq,
+    FAISS, the embedding and reranker models), so it is drawn first and those load in a background
+    thread while the visitor reads it. By the time they click "Try it now" the app is ready.
+    """
+    import threading
+
+    def preload():
+        try:
+            import src.langgraphagenticai.main  # noqa: F401  (the chat app and its libraries)
+            from src.langgraphagenticai.rag.pdf_rag_utils import warm_up_in_background
+            warm_up_in_background()            # the PDF embedding and reranker models
+        except Exception:
+            pass                               # the first real use simply loads them then
+
+    threading.Thread(target=preload, name="netra-preload", daemon=True).start()
+    return True
 
 
 def valid_email(email: str) -> bool:
@@ -287,10 +304,12 @@ def render_auth_gate():
 
 
 if __name__ == "__main__":
+    start_background_preload()
     share_token = st.query_params.get("share")
     if share_token:   # public read-only page for a shared answer: no login needed
         from src.langgraphagenticai.ui.streamlitui.shared_view import render_shared_page
         render_shared_page(share_token)
     elif render_auth_gate():
         auth_session.write_pending_cookie()   # saves the "stay signed in" cookie after a sign-in
+        from src.langgraphagenticai.main import load_langgraph_agenticai_app
         load_langgraph_agenticai_app()

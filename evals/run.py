@@ -4,6 +4,7 @@ Run the Netra RAG evaluation.
     python -m evals.run                   # full run: needs GROQ_API_KEY (embeddings run locally)
     python -m evals.run --retrieval-only  # only checks retrieval: no keys needed
     python -m evals.run --judge           # also scores faithfulness with an LLM judge (extra LLM calls)
+    python -m evals.run --suite web       # Web Search: settled-answer questions (needs GROQ + TAVILY keys)
 
 Keys are read from .env / environment (never printed). Exit code 1 if a metric is below
 evals/thresholds.json, so CI can fail the build when quality drops.
@@ -25,6 +26,10 @@ DEFAULT_MODEL = "openai/gpt-oss-20b"
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--suite", choices=["docs", "web"], default="docs",
+                   help="docs: PDF question answering (default); web: the Web Search agent")
+    p.add_argument("--set", dest="sets", default="golden",
+                   help="docs suite question sets, comma-separated: golden, hard (default: %(default)s)")
     p.add_argument("--model", default=DEFAULT_MODEL, help="Groq model for answering (default: %(default)s)")
     p.add_argument("--judge-model", default=None, help="Groq model for the faithfulness judge (default: same as --model)")
     p.add_argument("--k", type=int, default=4, help="passages retrieved per question (the app uses 4)")
@@ -53,6 +58,9 @@ def main(argv=None) -> int:
     from src.langgraphagenticai.settings import load_settings
     load_settings()  # .env -> environment
 
+    if args.suite == "web":
+        return run_web(args)
+
     missing = missing_keys(args)
     if missing:
         print(f"Missing keys: {', '.join(missing)}. Put them in a local .env file (never commit it).", file=sys.stderr)
@@ -76,12 +84,13 @@ def main(argv=None) -> int:
     llm = judge_llm = None
     if not args.retrieval_only:
         from langchain_groq import ChatGroq
+        from pydantic import SecretStr
         key = os.environ["GROQ_API_KEY"]
-        llm = ChatGroq(api_key=key, model=args.model, temperature=0)
+        llm = ChatGroq(api_key=SecretStr(key), model=args.model, temperature=0)
         if args.judge:
-            judge_llm = ChatGroq(api_key=key, model=args.judge_model or args.model, temperature=0)
+            judge_llm = ChatGroq(api_key=SecretStr(key), model=args.judge_model or args.model, temperature=0)
 
-    cases = runner.load_cases()[: args.limit]
+    cases = runner.load_question_sets([s.strip() for s in args.sets.split(",") if s.strip()])[: args.limit]
     print(f"Running {len(cases)} questions" + (" (retrieval only)" if args.retrieval_only else f" with {args.model}") + "...")
 
     def progress(r):
@@ -102,6 +111,8 @@ def main(argv=None) -> int:
         "date": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "model": None if args.retrieval_only else args.model,
         "embeddings": pdf_rag_utils.embedding_label(),
+        "retrieval": pdf_rag_utils.retrieval_mode(),
+        "questions": args.sets,
     }
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -112,6 +123,43 @@ def main(argv=None) -> int:
 
     print("\n" + markdown.split("## Per question")[0])
     print(f"Saved {out / 'latest.md'} and latest.json")
+    if failures:
+        print("FAILED thresholds:\n  " + "\n  ".join(failures), file=sys.stderr)
+        return 1
+    return 0
+
+
+def run_web(args) -> int:
+    from evals import web_runner
+    from src.langgraphagenticai.LLMS.groqllm import build_llm
+
+    missing = [k for k in ("GROQ_API_KEY", "TAVILY_API_KEY") if not os.environ.get(k)]
+    if missing:
+        print(f"Missing keys: {', '.join(missing)}. Put them in a local .env file (never commit it).", file=sys.stderr)
+        return 2
+    # the app's own model chain (other keys/models take over when one is rate-limited), as visitors get it
+    llm = build_llm(os.environ["GROQ_API_KEY"], args.model, patient=True)
+    cases = web_runner.load_cases()[: args.limit]
+    print(f"Running {len(cases)} Web Search questions with {args.model}...")
+
+    def progress(r):
+        status = "ERROR" if r.get("error") else ("ok" if r.get("correct") else "MISS")
+        print(f"  {r['id']:>4}  {status:<5} {r.get('latency_s', 0):5.1f}s  {r['question'][:55]}  {', '.join(r.get('sites', []))}")
+
+    outcome = web_runner.run_eval(llm, os.environ["TAVILY_API_KEY"], cases, on_case=progress, pause_s=args.pause)
+    summary, results = outcome["summary"], outcome["results"]
+    failures = None
+    if not args.no_thresholds:
+        thresholds = json.loads((ROOT / "web_thresholds.json").read_text(encoding="utf-8"))
+        failures = check_thresholds(summary, thresholds)
+    meta = {"date": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "model": args.model}
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "web_latest.json").write_text(
+        json.dumps({"meta": meta, "summary": summary, "results": results}, indent=2, ensure_ascii=False), encoding="utf-8")
+    markdown = web_runner.to_markdown(summary, results, meta, failures)
+    (out / "web_latest.md").write_text(markdown, encoding="utf-8")
+    print("\n" + markdown.split("## Per question")[0])
     if failures:
         print("FAILED thresholds:\n  " + "\n  ".join(failures), file=sys.stderr)
         return 1

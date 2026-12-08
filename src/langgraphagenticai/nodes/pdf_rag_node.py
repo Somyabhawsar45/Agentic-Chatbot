@@ -1,6 +1,6 @@
 import re
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 
 from src.langgraphagenticai.identity import IDENTITY_RULE
 from src.langgraphagenticai.state.state import State
@@ -88,7 +88,7 @@ class PdfRagNode:
         except Exception:
             pass
 
-        messages = [SystemMessage(content=SYSTEM_PROMPT.format(
+        messages: list[BaseMessage] = [SystemMessage(content=SYSTEM_PROMPT.format(
             name=f' ("{filename}")' if filename else "", context=context, identity=IDENTITY_RULE.strip()))]
         messages.extend(history)
         messages.append(HumanMessage(content=question))

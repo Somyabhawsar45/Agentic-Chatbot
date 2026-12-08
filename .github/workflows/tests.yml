@@ -16,5 +16,9 @@ jobs:
           cache: pip
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Type check (mypy)
+        run: mypy
       - name: Run tests (offline, fake LLM, temp SQLite)
         run: pytest -q

@@ -36,11 +36,11 @@
 ## 🚀 Highlights
 
 - 🧠 **Real memory:** LangGraph checkpoints every chat in Postgres, and a `save_memory` tool remembers facts about you across chats.
-- 🔬 **Multi-agent research:** parallel researcher agents (LangGraph `Send`), a writer, a critic review loop, and a human-in-the-loop checkpoint. Runs keep going in the background.
-- 📄 **RAG you can check:** FAISS with local embeddings (no API), page citations and the exact source passages.
+- 🔬 **Multi-agent research:** parallel researcher agents (LangGraph `Send`), a writer, a critic review loop, and a human-in-the-loop checkpoint. Every link in the report is checked against the pages the researchers actually read.
+- 📄 **RAG you can check:** hybrid search (FAISS + BM25) with a local cross-encoder reranker, page citations, the exact source passages, and scanned PDFs read by a vision model.
 - 🎙 **Voice and images:** speak your question (Whisper) or attach a picture.
 - 🔐 **Safe to put online:** accounts with Google sign-in, guest sessions, abuse limits, and automatic fallback on rate limits.
-- 📏 **Measured quality:** a 31-question eval harness and 230+ offline tests run in CI on every push.
+- 📏 **Measured quality:** 103 eval questions (documents + Web Search), 280+ offline tests, ruff and mypy, all in CI.
 - 🔌 **Beyond the app:** an MCP server for Claude Desktop / Claude Code, a REST API, and LangSmith tracing.
 
 ## 🏗 Architecture
@@ -93,16 +93,30 @@ LANGSMITH_PROJECT=netra-ai
 <details>
 <summary><b>Evaluation harness</b></summary>
 
-31 golden questions (26 answerable, 5 deliberately not in the document) run through the real PDF-RAG pipeline. Scoring is deterministic and the CI build fails if a metric drops below `evals/thresholds.json`.
+**Documents:** 78 questions over three sample documents (a payments company's annual report, a hospital group's report full of tables, and a router manual with error codes and warranty clauses); 12 are deliberately not answered by the document. Scoring is deterministic; CI checks retrieval on every push (no API keys needed) and fails if a metric drops below `evals/thresholds.json`.
 
-| Retrieval hit | Top-1 | MRR | Accuracy | Citation | Abstention | Faithfulness | Latency |
-|---|---|---|---|---|---|---|---|
-| 100% | 92% | 0.96 | 100% | 100% | 100% | 100% | 3.7 s |
+Right page ranked first:
+
+| Retrieval | All 66 questions | Hard set (40) | MRR |
+|---|---|---|---|
+| Vector search only (before) | 55 (83%) | 31 (78%) | 0.91 |
+| + BM25 keyword search | 59 (89%) | 35 (88%) | 0.94 |
+| **+ cross-encoder reranker (now)** | **63 (95%)** | **37 (93%)** | **0.97** |
+
+The reranker adds about 0.25 s per search on a laptop CPU.
+
+**Web Search:** 25 questions with one settled answer (tournament winners, Nobel prizes, elections...) run through the real agent.
+
+| | Accuracy | Two independent sources | No social-media sources |
+|---|---|---|---|
+| Before | 100% | 88% | 76% |
+| **Now** | **100%** | **100%** | **100%** |
 
 ```bash
-python -m evals.run            # full run (needs GROQ_API_KEY); add --judge for LLM-judged faithfulness
+python -m evals.run --retrieval-only --set golden,hard   # retrieval only: no keys needed
+python -m evals.run --judge                              # answers too (needs GROQ_API_KEY)
+python -m evals.run --suite web                          # Web Search (needs GROQ + TAVILY keys)
 ```
-The sample report is small, so scores sit near the ceiling; the set is a regression guard.
 </details>
 
 <details>

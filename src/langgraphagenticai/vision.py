@@ -6,6 +6,7 @@ keeps only a "[Image: name]" note (the picture isn't stored), plus a small thumb
 the session so it shows in the message bubble.
 """
 import base64
+from typing import Any
 import io
 import os
 import re
@@ -82,9 +83,9 @@ def prepare_image(data: bytes) -> tuple:
         raise VisionError("That image is over 10 MB. Please attach a smaller one.")
     from PIL import Image, ImageOps
     try:
-        with Image.open(io.BytesIO(data)) as im:
-            im.seek(0)                                   # GIFs: the first frame
-            im = ImageOps.exif_transpose(im)             # phone photos the right way up
+        with Image.open(io.BytesIO(data)) as opened:
+            opened.seek(0)                               # GIFs: the first frame
+            im: Image.Image = ImageOps.exif_transpose(opened)             # phone photos the right way up
             if im.mode in ("RGBA", "LA", "P"):
                 im = im.convert("RGBA")
                 bg = Image.new("RGB", im.size, (255, 255, 255))   # transparent screenshots on white
@@ -96,7 +97,7 @@ def prepare_image(data: bytes) -> tuple:
     except VisionError:
         raise
     except Exception:
-        raise VisionError("Netra couldn't open that file as an image. Try a PNG, JPG or WebP.")
+        raise VisionError("Netra couldn't open that file as an image. Try a PNG, JPG or WebP.") from None
 
 
 def vision_models() -> list:
@@ -108,6 +109,7 @@ def vision_llm(api_key: str):
     """A streaming chat model that can see images: each vision model on each available key, in order."""
     import groq
     from langchain_groq import ChatGroq
+    from pydantic import SecretStr
     from src.langgraphagenticai.LLMS.groqllm import builtin_key_pool
 
     pool = builtin_key_pool()
@@ -115,8 +117,8 @@ def vision_llm(api_key: str):
     chain = [(key, model) for model in vision_models() for key in keys]
     llms = []
     for i, (key, model) in enumerate(chain):
-        extra = {"reasoning_format": "hidden"} if model.startswith("qwen/") else {}   # no <think> text
-        llms.append(ChatGroq(api_key=key, model=model, streaming=True, temperature=0.3,
+        extra: dict[str, Any] = {"reasoning_format": "hidden"} if model.startswith("qwen/") else {}   # no <think>
+        llms.append(ChatGroq(api_key=SecretStr(key), model=model, streaming=True, temperature=0.3,
                              max_retries=4 if i == len(chain) - 1 else 0, **extra))   # see build_llm
     if len(llms) == 1:
         return llms[0]

@@ -34,17 +34,17 @@ class Job:
     id: str
     conversation_id: int
     usecase: str
-    thread_id: str = None
+    thread_id: str | None = None
     run_id: object = None            # LangSmith run id (for 👍/👎 feedback)
     status: str = "running"          # running | paused | done | error | cancelled
     trace: list = field(default_factory=list)
-    progress: ResearchProgress = None
+    progress: ResearchProgress | None = None
     answer: str = ""
     sources: list = field(default_factory=list)
     plan: list = field(default_factory=list)
     error: str = ""
     started: float = field(default_factory=time.time)
-    finished: float = None
+    finished: float | None = None
     queue_position: int = 0          # > 0 while waiting in line for a free slot
     delivered: bool = False          # the UI has put the answer into the open chat
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
@@ -65,13 +65,13 @@ class Job:
                 "elapsed": (self.finished or time.time()) - self.started,
             }
 
-    def wait(self, timeout: float = None) -> bool:
+    def wait(self, timeout: float | None = None) -> bool:
         return self.finished_event.wait(timeout)
 
 
 _registry_lock = threading.Lock()
-_jobs = {}            # job id -> Job
-_latest = {}          # conversation id -> job id of its most recent job
+_jobs: dict = {}      # job id -> Job
+_latest: dict = {}    # conversation id -> job id of its most recent job
 
 
 def get(job_id: str):
@@ -100,8 +100,8 @@ def _register(job: Job) -> None:
                 _jobs.pop(old.id, None)
 
 
-def start(graph, inputs, config: dict, conversation_id: int, usecase: str, thread_id: str = None,
-          progress: ResearchProgress = None, auto_approve: bool = False) -> Job:
+def start(graph, inputs, config: dict, conversation_id: int, usecase: str, thread_id: str | None = None,
+          progress: ResearchProgress | None = None, auto_approve: bool = False) -> Job:
     """Run `graph` on `inputs` in a background thread and return its Job immediately."""
     job = Job(id=uuid.uuid4().hex[:12], conversation_id=conversation_id, usecase=usecase,
               thread_id=thread_id, run_id=(config or {}).get("run_id"), progress=progress)
@@ -121,7 +121,7 @@ def cancel(job: Job) -> None:
 # ---------------- the line: at most max_background_runs() jobs work at the same time ----------------
 _slots = threading.Condition()
 _active = 0
-_waiting = []          # job ids, first come first served
+_waiting: list = []    # job ids, first come first served
 
 
 def _take_slot(job: Job) -> None:

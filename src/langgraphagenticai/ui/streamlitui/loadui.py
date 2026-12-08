@@ -110,7 +110,7 @@ def _parse_ts(ts):
 def group_by_date(conversations: list) -> list:
     """[(group_name, [convo, ...]), ...] in ChatGPT-style buckets, newest first."""
     today = datetime.now().date()
-    buckets = {"Today": [], "Yesterday": [], "Previous 7 days": [], "Older": []}
+    buckets: dict[str, list] = {"Today": [], "Yesterday": [], "Previous 7 days": [], "Older": []}
     for c in conversations:
         dt = _parse_ts(c.get("created_at"))
         d = dt.date() if dt else None
@@ -139,7 +139,7 @@ def reset_conversation_state():
     st.session_state.pop("pdf_waiting_question", None)
 
 
-def _open_conversation(convo_id: int, usecase: str = None):
+def _open_conversation(convo_id: int, usecase: str | None = None):
     """
     History row clicked (runs before the rerun, so the right chat renders straight away). The history
     is shared by all modes, so a chat from another mode switches to that mode first. Setting the
@@ -197,7 +197,7 @@ def _clear_memory():
     st.session_state.pending_toast = "Memory cleared. Netra has forgotten what you told it."
 
 
-def _sign_out(open_tab: str = None):
+def _sign_out(open_tab: str | None = None):
     from src.langgraphagenticai import auth_session
 
     user = st.session_state.authenticated_user or {}
@@ -255,8 +255,6 @@ class LoadStreamlitUI:
 
         # ---------------- SESSION DEFAULTS ----------------
         defaults = {
-            "timeframe": "",
-            "IsFetchButtonClicked": False,
             "current_conversation_id": None,
             "active_usecase": None,
             "chat_history": [],

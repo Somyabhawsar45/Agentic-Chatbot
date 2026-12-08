@@ -17,8 +17,25 @@ def temp_db(tmp_path, monkeypatch):
     monkeypatch.setattr(db_utils, "_pg_error", None)
     monkeypatch.setattr(checkpointer, "_checkpointer", None)
     pdf_rag_utils._cache.clear()
+    pdf_rag_utils._corpus_cache.clear()
     db_utils.init_db()
     yield
+
+
+class KeywordReranker:
+    """Offline stand-in for the cross-encoder: scores a passage by how many query words it shares."""
+
+    def rerank(self, query, texts):
+        words = set(query.lower().split())
+        return [float(len(words & set(t.lower().split()))) for t in texts]
+
+
+@pytest.fixture(autouse=True)
+def offline_reranker(monkeypatch):
+    """Tests never download the reranker model."""
+    from src.langgraphagenticai.rag import hybrid
+    monkeypatch.setattr(hybrid, "_reranker", KeywordReranker())
+    monkeypatch.setattr(hybrid, "_reranker_failed", False)
 
 
 class FakeLLM:

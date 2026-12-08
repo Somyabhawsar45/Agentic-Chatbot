@@ -40,7 +40,7 @@ def thread_id_for(conversation_id: int) -> str:
     return f"netra-convo-{conversation_id}"
 
 
-def agent_config(conversation_id: int, user_id: int = None) -> dict:
+def agent_config(conversation_id: int, user_id: int | None = None) -> dict:
     """
     RunnableConfig for one conversation: thread for short-term memory, the
     conversation id for the PDF tool, and the user id for long-term memory.

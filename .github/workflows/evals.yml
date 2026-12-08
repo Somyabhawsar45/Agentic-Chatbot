@@ -1,23 +1,47 @@
-name: RAG evaluation
+name: Evaluation
 
-# Runs the golden-question evaluation against the real model + embeddings and fails the
-# build if quality drops below evals/thresholds.json.
-# Needs one repository secret: GROQ_API_KEY (Settings -> Secrets and variables -> Actions).
-# Without it the job is skipped, not failed. Embeddings run locally (fastembed), so no
-# HuggingFace token or credits are needed.
+# 1. Retrieval (every relevant push, no keys needed): 66 questions over 3 documents, scored on
+#    whether search puts the right page first. Embeddings and the reranker run locally (fastembed).
+# 2. Answers (needs the GROQ_API_KEY repository secret, skipped without it): the full PDF question
+#    answering run with an LLM judge.
+# 3. Web Search (manual only, uses Tavily credits): 25 questions with one settled answer.
+# Each job fails the build when a metric drops below its minimum (evals/*thresholds.json).
 
 on:
   workflow_dispatch:
+    inputs:
+      web:
+        description: "Also run the Web Search evaluation (uses Tavily credits)"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
       - "src/langgraphagenticai/rag/**"
-      - "src/langgraphagenticai/nodes/pdf_rag_node.py"
-      - "src/langgraphagenticai/nodes/netra_agent_node.py"
+      - "src/langgraphagenticai/nodes/**"
+      - "src/langgraphagenticai/tools/**"
       - "evals/**"
 
 jobs:
-  evaluate:
+  retrieval:
+    runs-on: ubuntu-latest
+    env:
+      EMBEDDINGS_PROVIDER: fastembed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt fastembed
+      - name: Retrieval evaluation (no keys)
+        run: python -m evals.run --retrieval-only --set golden,hard
+      - name: Show report
+        if: always()
+        run: cat evals/results/latest.md >> "$GITHUB_STEP_SUMMARY"
+
+  answers:
     runs-on: ubuntu-latest
     env:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -31,7 +55,7 @@ jobs:
           if [ -n "$GROQ_API_KEY" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::Skipping evaluation: add GROQ_API_KEY as a repository secret."
+            echo "::notice::Skipping answer evaluation: add GROQ_API_KEY as a repository secret."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -59,3 +83,23 @@ jobs:
         with:
           name: eval-results
           path: evals/results/
+
+  web:
+    if: github.event_name == 'workflow_dispatch' && inputs.web
+    runs-on: ubuntu-latest
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Web Search evaluation
+        run: python -m evals.run --suite web --pause 3
+      - name: Show report
+        if: always()
+        run: cat evals/results/web_latest.md >> "$GITHUB_STEP_SUMMARY"

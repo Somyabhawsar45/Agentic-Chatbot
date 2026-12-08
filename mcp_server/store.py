@@ -27,6 +27,7 @@ MAX_RESULTS = 10
 MAX_FACT_CHARS = 300
 MAX_MEMORIES = 200
 INDEX_DIRNAME = ".index"
+INDEX_FILE = "index.netra"
 MEMORY_FILENAME = ".netra-memory.json"
 
 
@@ -54,14 +55,14 @@ def _clamp(value, low: int, high: int, default: int) -> int:
 # ====================================================================== documents
 
 class DocumentStore:
-    def __init__(self, docs_dir=None, embeddings=None, embeddings_label: str = None):
+    def __init__(self, docs_dir=None, embeddings=None, embeddings_label: str | None = None):
         """`embeddings` may be an Embeddings object; by default Netra's configured provider is used."""
         self.docs_dir = Path(docs_dir) if docs_dir else default_docs_dir()
         self.docs_dir.mkdir(parents=True, exist_ok=True)
         self._embeddings = embeddings
         self._label = embeddings_label
         self._lock = threading.Lock()
-        self._cache = {}   # (name, mtime_ns, size) -> FAISS
+        self._cache: dict = {}   # (name, mtime_ns, size) -> FAISS
 
     # ---- helpers
     def _get_embeddings(self):
@@ -110,7 +111,9 @@ class DocumentStore:
 
     def _is_fresh(self, path: Path) -> bool:
         meta = self._read_meta(path.name)
-        if not meta or not (self._index_dir(path.name) / "index.faiss").exists():
+        # INDEX_FILE: the pickle-free format. A folder from an older version (index.faiss + a pickle)
+        # counts as stale, so the document is simply indexed again and the pickle is never opened.
+        if not meta or not (self._index_dir(path.name) / INDEX_FILE).exists():
             return False
         return all(meta.get(k) == v for k, v in self._fingerprint(path).items())
 
@@ -134,7 +137,7 @@ class DocumentStore:
         """Build (or reuse) the page-aware index for one PDF."""
         from pypdf import PdfReader
         from langchain_community.vectorstores import FAISS
-        from src.langgraphagenticai.rag import pdf_rag_utils
+        from src.langgraphagenticai.rag import index_store, pdf_rag_utils
 
         path = self.resolve(filename)
         with self._lock:
@@ -153,7 +156,7 @@ class DocumentStore:
             vectorstore = FAISS.from_texts(texts, self._get_embeddings(), metadatas=metadatas)
             index_dir = self._index_dir(path.name)
             index_dir.mkdir(parents=True, exist_ok=True)
-            vectorstore.save_local(str(index_dir))
+            (index_dir / INDEX_FILE).write_bytes(index_store.to_bytes(vectorstore))
             meta = {**self._fingerprint(path), "pages": len(pages), "chunks": len(texts),
                     "indexed_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
             (index_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
@@ -162,15 +165,14 @@ class DocumentStore:
                     "pages_without_text": [i for i, t in enumerate(pages, 1) if not t.strip()]}
 
     def _load(self, path: Path):
-        from langchain_community.vectorstores import FAISS
+        from src.langgraphagenticai.rag import index_store
         stat = path.stat()
         key = (path.name, stat.st_mtime_ns, stat.st_size, self._embedding_label())
         with self._lock:
             if key not in self._cache:
-                # The index folder is created by index_document() above, in the user's own docs
-                # folder. Loading uses pickle, so only point NETRA_DOCS_DIR at a folder you trust.
-                self._cache[key] = FAISS.load_local(
-                    str(self._index_dir(path.name)), self._get_embeddings(), allow_dangerous_deserialization=True)
+                # plain JSON + a raw FAISS index (no pickle), written by index_document() above
+                data = (self._index_dir(path.name) / INDEX_FILE).read_bytes()
+                self._cache[key] = index_store.from_bytes(data, self._get_embeddings())
             return self._cache[key]
 
     def search(self, filename, query, k: int = 4) -> list:

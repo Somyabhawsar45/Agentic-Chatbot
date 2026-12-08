@@ -19,7 +19,7 @@ def logo_data_uri(px: int = 128) -> str:
         return ""
     from PIL import Image
     with Image.open(LOGO_PATH) as im:
-        small = im.convert("RGB").resize((px, px), Image.LANCZOS)
+        small = im.convert("RGB").resize((px, px), Image.Resampling.LANCZOS)
         buf = io.BytesIO()
         small.save(buf, format="PNG", optimize=True)
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
@@ -32,7 +32,7 @@ def logo_image(px: int = 128):
         return None
     from PIL import Image
     with Image.open(LOGO_PATH) as im:
-        return im.convert("RGB").resize((px, px), Image.LANCZOS)
+        return im.convert("RGB").resize((px, px), Image.Resampling.LANCZOS)
 
 
 def eye_html(size: int = 28, extra_class: str = "", px: int = 128) -> str:

@@ -5,6 +5,7 @@ from langchain_core.tools import tool
 from langgraph.prebuilt import ToolNode
 
 from src.langgraphagenticai.tools.tavily_pool import RotatingTavilyClient
+from src.langgraphagenticai.tools.web_sources import LOW_QUALITY_DOMAINS, MAX_RESULTS, clean_results
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,10 @@ def get_tools(tavily_api_key=None):
         Use a short, specific query. Optionally limit results to the past day, week, month or year."""
         kwargs = {"time_range": time_range} if time_range else {}
         try:
-            return client.search(query=query, max_results=2, topic="general", **kwargs)
+            # ask for a few extra: some are dropped (social sites, a third page from the same site)
+            response = client.search(query=query, max_results=MAX_RESULTS + 2, topic="general",
+                                     exclude_domains=list(LOW_QUALITY_DOMAINS), **kwargs)
+            return clean_results(response)
         except Exception as e:   # out of credits, bad key, network: answer without the web instead of failing
             logger.warning("Web search failed: %s", type(e).__name__)
             return {"query": query, "results": [], "error": SEARCH_UNAVAILABLE}

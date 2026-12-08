@@ -1,0 +1,84 @@
+=== PAGE 1 ===
+VIREO X2 MESH ROUTER
+User Guide, firmware 3.4 (document VX2-UG-034)
+
+[This is a fictional document written to test the Netra AI evaluation harness. All names, codes and figures are invented.]
+
+Thank you for choosing the Vireo X2. This guide covers setup, the status light, error codes, maintenance and the warranty. The X2 is sold as a single unit (model VX2-1) or as a three-pack (model VX2-3). Each unit can work as the main router or as a satellite that extends the network.
+
+=== PAGE 2 ===
+Technical specifications
+
+Item                    Value
+Wi-Fi standard          Wi-Fi 6E (802.11ax), tri-band
+Bands                   2.4 GHz, 5 GHz, 6 GHz
+Maximum speed           5,400 Mbps combined
+Coverage per unit       up to 2,500 square feet
+Ethernet ports          one 2.5 Gbps WAN, two 1 Gbps LAN
+Processor               quad-core 1.8 GHz
+Memory                  1 GB RAM, 512 MB flash
+Power                   12 V DC, 2.5 A adapter
+Maximum devices         200 per network
+Dimensions              110 x 110 x 145 mm
+Weight                  610 g
+
+=== PAGE 3 ===
+Setting up
+1. Connect the main unit's WAN port to your modem with the supplied cable.
+2. Plug in the power adapter and wait until the light pulses blue (about 2 minutes).
+3. Open the Vireo Home app, tap Add device and scan the QR code on the base of the unit.
+4. Choose a network name and a password of at least 10 characters.
+5. To add a satellite, place it no more than two rooms away from the main unit, power it on and tap Add satellite in the app. Pairing takes up to 4 minutes.
+If the app cannot find the unit, keep the phone within 3 metres of it and turn Bluetooth on.
+
+=== PAGE 4 ===
+Status light
+
+Colour and pattern       Meaning
+Pulsing blue             Ready to set up
+Solid white              Working normally
+Pulsing white            Updating firmware: do not unplug
+Solid yellow             Satellite signal is weak; move it closer
+Pulsing yellow           No internet connection from the modem
+Solid red                Hardware fault; contact support
+Pulsing red              Overheating; the unit slows down to cool off
+Off                      No power or night mode is on
+
+=== PAGE 5 ===
+Error codes shown in the app
+
+Code    Meaning                                   What to do
+E101    WAN cable not detected                    Check the cable and the modem port
+E102    Modem gives no IP address                 Restart the modem, then the router
+E115    PPPoE login failed                        Re-enter the username and password from your ISP
+E120    DNS servers not responding                Switch DNS to Automatic in Advanced settings
+E204    Satellite lost contact with main unit     Move the satellite closer or use an Ethernet backhaul
+E207    Satellite firmware does not match         Update all units from the app
+E310    Firmware download failed                  Check the internet connection and retry
+E312    Firmware file failed verification         Do not retry for 1 hour; contact support if it repeats
+E405    Too many devices connected                Remove inactive devices or enable Guest network limits
+E501    Internal temperature above 85 °C          Move the unit to an open, ventilated place
+
+=== PAGE 6 ===
+Advanced features
+Guest network: up to 30 guest devices, isolated from your main devices. Parental controls: daily time limits, bedtime schedules and content filters per profile; up to 12 profiles. Night mode turns the status light off between the times you choose. Quality of Service gives priority to video calls and gaming by default. VPN client supports WireGuard and OpenVPN; the WireGuard connection reaches about 900 Mbps. Ethernet backhaul: satellites connected by cable use the 2.5 Gbps or 1 Gbps ports and free the wireless bands for devices.
+
+=== PAGE 7 ===
+Factory reset
+A reset erases all settings, including the network name, password and profiles. Press and hold the reset button on the base for 12 seconds until the light flashes red three times, then release it. The unit restarts and the light pulses blue after about 3 minutes. A short press of under 5 seconds only restarts the unit without erasing anything.
+
+=== PAGE 8 ===
+Care and safety
+Use the unit indoors at 0 °C to 40 °C and 10% to 90% humidity (non-condensing). Keep at least 20 cm between the unit and people's bodies while it is working. Do not place it inside a closed cabinet or on top of other electronics. Clean it with a dry cloth only. Use only the supplied 12 V adapter; other adapters void the warranty.
+
+=== PAGE 9 ===
+Limited warranty
+Clause 9.1  Vireo warrants the X2 against defects in materials and workmanship for 2 years from the date of purchase (3 years for units registered in the Vireo Home app within 30 days of purchase).
+Clause 9.2  The warranty covers repair or replacement at Vireo's choice. Replacement units may be refurbished and carry the remaining warranty or 90 days, whichever is longer.
+Clause 9.3  The warranty does not cover damage from liquids, power surges, drops, unauthorised repairs, or use of a non-Vireo power adapter.
+Clause 9.4  To make a claim, open a ticket at support.vireo.example with the serial number and proof of purchase. Vireo pays return shipping within the country of purchase.
+Clause 9.5  Batteries in remote accessories are covered for 6 months.
+
+=== PAGE 10 ===
+Support and regulatory
+Support hours: 8 am to 10 pm, every day. Chat support in the Vireo Home app is available around the clock for registered users. Firmware updates are released about every 8 weeks and install automatically between 2 am and 4 am unless automatic updates are turned off. The X2 complies with the radio and safety regulations of the countries where it is sold; the declaration of conformity is available on request. Recycle the unit through an authorised e-waste collector at the end of its life.

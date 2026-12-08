@@ -105,7 +105,7 @@ def get_connection():
         conn.close()
 
 
-def _run(sql: str, params=(), fetch: str = None):
+def _run(sql: str, params=(), fetch: str | None = None):
     """Execute one statement. fetch: None | 'one' | 'all'. Rows come back as dicts."""
     if use_postgres():
         import psycopg
@@ -126,7 +126,7 @@ def _run(sql: str, params=(), fetch: str = None):
         return None
 
 
-def _run_pg(sql: str, params=(), fetch: str = None):
+def _run_pg(sql: str, params=(), fetch: str | None = None):
     with get_pg_pool().connection() as conn:
         cur = conn.execute(sql.replace("?", "%s"), params)
         if fetch == "one":
@@ -369,7 +369,7 @@ def add_message(conversation_id: int, role: str, content: str):
     )
 
 
-def get_conversations(user_id: int, usecase: str = None):
+def get_conversations(user_id: int, usecase: str | None = None):
     """A user's conversations, pinned first, then newest first: all of them (the sidebar's one shared
     history), or only one mode's when `usecase` is given. Each row says which mode it belongs to."""
     if usecase is None:
@@ -567,7 +567,7 @@ def add_memory(user_id: int, content: str) -> bool:
     return True
 
 
-def get_memories(user_id: int):
+def get_memories(user_id: int | None):
     """Oldest first: [{"id", "content", "created_at"}]."""
     if user_id is None:
         return []
@@ -755,7 +755,7 @@ def record_event(kind: str, key: str):
     _run("INSERT INTO auth_events (kind, key, created_at) VALUES (?, ?, ?)", (kind, str(key), _now()))
 
 
-def count_events(kind: str, key: str = None, within_seconds: float = 3600) -> int:
+def count_events(kind: str, key: str | None = None, within_seconds: float = 3600) -> int:
     """How many `kind` events (for `key`, or for everyone if key is None) in the last `within_seconds`."""
     since = (datetime.now() - timedelta(seconds=within_seconds)).isoformat()
     if key is None:

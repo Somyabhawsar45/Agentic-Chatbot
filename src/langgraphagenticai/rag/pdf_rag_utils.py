@@ -11,10 +11,11 @@ import os
 import threading
 from collections import OrderedDict
 
-from pypdf import PdfReader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from src.langgraphagenticai.database import db_utils
+from src.langgraphagenticai.rag import hybrid, index_store
+from src.langgraphagenticai.rag.hybrid import retrieval_mode  # noqa: F401  (re-exported for evals)
 
 # Legacy on-disk indexes (older versions). Course indexes now live in the database;
 # old on-disk ones are copied into it the first time they're loaded.
@@ -23,7 +24,7 @@ INDEX_ROOT = os.path.join(os.getcwd(), "pdf_indexes")
 _embeddings_instance = None
 _embeddings_lock = threading.Lock()
 _warmup_started = False
-_cache = OrderedDict()          # conversation_id -> FAISS vectorstore
+_cache: OrderedDict = OrderedDict()          # conversation_id -> FAISS vectorstore
 _cache_lock = threading.Lock()
 _CACHE_SIZE = 8
 
@@ -101,10 +102,17 @@ def _splitter():
     return RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
 
 
-def extract_pages(file_path: str) -> list:
-    """Text of each page (index 0 = page 1). Empty string for image-only pages."""
+def extract_pages(file_path: str, ocr: bool = False) -> list:
+    """Text of each page (index 0 = page 1). Image-only (scanned) pages are empty, or with ocr=True
+    read by the vision model (see rag/ocr.py)."""
+    from pypdf import PdfReader
     reader = PdfReader(file_path)
-    return [(page.extract_text() or "") for page in reader.pages]
+    texts = [(page.extract_text() or "") for page in reader.pages]
+    if ocr:
+        from src.langgraphagenticai.rag import ocr as page_ocr
+        if any(page_ocr.needs_ocr(t) for t in texts):
+            page_ocr.fill_scanned_pages(reader, texts)
+    return texts
 
 
 def extract_text_from_pdf(file_path: str) -> str:
@@ -161,12 +169,12 @@ def _cache_put(key, vectorstore):
             _cache.popitem(last=False)
 
 
-def build_index(file_path: str, conversation_id: int, filename: str = None) -> int:
+def build_index(file_path: str, conversation_id: int, filename: str | None = None) -> int:
     """
     Extract -> chunk per page -> embed -> FAISS -> save to the database.
     Returns the number of chunks indexed.
     """
-    return build_index_from_pages(extract_pages(file_path), conversation_id,
+    return build_index_from_pages(extract_pages(file_path, ocr=True), conversation_id,
                                   filename=filename or os.path.basename(file_path))
 
 
@@ -176,7 +184,7 @@ def build_index_from_pages(pages: list, conversation_id: int, filename: str) -> 
 
     texts, metadatas = chunk_pages(pages, source=filename)
     if not texts:
-        raise ValueError("No extractable text found in this PDF (it may be scanned/image-only).")
+        raise ValueError("No readable text found in this PDF. If it is a scan, try a clearer copy.")
     if len(texts) > MAX_CHUNKS:
         raise ValueError(
             f"This PDF is too large to index here ({len(texts)} passages, the limit is {MAX_CHUNKS}). "
@@ -184,7 +192,7 @@ def build_index_from_pages(pages: list, conversation_id: int, filename: str) -> 
         )
 
     vectorstore = FAISS.from_texts(texts, get_embeddings(), metadatas=metadatas)
-    db_utils.save_pdf_index(conversation_id, filename, vectorstore.serialize_to_bytes())
+    db_utils.save_pdf_index(conversation_id, filename, index_store.to_bytes(vectorstore))
     _cache_put(str(conversation_id), vectorstore)
     return len(texts)
 
@@ -222,10 +230,13 @@ def load_index(conversation_id):
         # Scholr course ids (MongoDB ObjectIds) are not numeric
         data = db_utils.get_course_index(key)
     if data:
-        # bytes were produced by our own build functions (trusted source)
-        vectorstore = FAISS.deserialize_from_bytes(
-            data, get_embeddings(), allow_dangerous_deserialization=True
-        )
+        vectorstore, old_format = index_store.load(data, get_embeddings())
+        if old_format:   # saved by an older version (pickled): store it again in the safe format
+            if _is_db_id(conversation_id):
+                db_utils.save_pdf_index(int(conversation_id), db_utils.get_pdf_filename(int(conversation_id)),
+                                        index_store.to_bytes(vectorstore))
+            else:
+                db_utils.save_course_index(key, index_store.to_bytes(vectorstore), vectorstore.index.ntotal)
 
     if vectorstore is None:
         index_path = os.path.join(INDEX_ROOT, f"convo_{conversation_id}")
@@ -235,7 +246,7 @@ def load_index(conversation_id):
                 # Old course index on disk: copy it into the database before the next
                 # restart wipes it
                 db_utils.save_course_index(
-                    key, vectorstore.serialize_to_bytes(), vectorstore.index.ntotal
+                    key, index_store.to_bytes(vectorstore), vectorstore.index.ntotal
                 )
 
     if vectorstore is not None:
@@ -247,15 +258,70 @@ def _as_passage(d) -> dict:
     return {"text": d.page_content, "page": d.metadata.get("page"), "source": d.metadata.get("source")}
 
 
+# Each index's passages and keyword statistics, built once per loaded index
+_corpus_cache: OrderedDict = OrderedDict()   # id(vectorstore) -> (vectorstore, docs, bm25)
+
+
+def _corpus(vectorstore):
+    """All passages of an index in FAISS order, plus their BM25 keyword index."""
+    key = id(vectorstore)
+    with _cache_lock:
+        entry = _corpus_cache.get(key)
+        if entry is not None and entry[0] is vectorstore:
+            return entry[1], entry[2]
+    ids = [vectorstore.index_to_docstore_id[i] for i in range(vectorstore.index.ntotal)]
+    docs = [vectorstore.docstore.search(doc_id) for doc_id in ids]
+    bm25 = hybrid.BM25([getattr(d, "page_content", "") for d in docs])
+    with _cache_lock:
+        _corpus_cache[key] = (vectorstore, docs, bm25)
+        while len(_corpus_cache) > _CACHE_SIZE * 2:
+            _corpus_cache.popitem(last=False)
+    return docs, bm25
+
+
+def _dense_ranking(vectorstore, query: str, n: int) -> list:
+    """FAISS positions of the n passages closest in meaning to the query."""
+    import numpy as np
+    vector = np.array([vectorstore._embed_query(query)], dtype=np.float32)
+    if getattr(vectorstore, "_normalize_L2", False):
+        import faiss
+        faiss.normalize_L2(vector)
+    _, found = vectorstore.index.search(vector, min(n, vectorstore.index.ntotal))
+    return [int(i) for i in found[0] if i >= 0]
+
+
+def search(vectorstore, query: str, k: int = 4) -> list:
+    """
+    The k best passages (LangChain Documents) for a query, using RETRIEVAL_MODE:
+      dense          vector search only (the original pipeline)
+      hybrid         vector + keyword (BM25) search, merged with Reciprocal Rank Fusion
+      hybrid_rerank  hybrid, then a local cross-encoder re-orders the best candidates (default)
+    Table-of-contents passages (still in indexes built before they were filtered out) are skipped.
+    """
+    mode = hybrid.retrieval_mode()
+    if mode == "dense":
+        docs = vectorstore.similarity_search(query, k=k * 3)
+        useful = [d for d in docs if not looks_like_toc(d.page_content)] or docs
+        return useful[:k]
+
+    docs, bm25 = _corpus(vectorstore)
+    if not docs:
+        return []
+    ranking = hybrid.rrf(_dense_ranking(vectorstore, query, hybrid.CANDIDATES), bm25.top(query, hybrid.CANDIDATES))
+    ranking = [i for i in ranking if not looks_like_toc(docs[i].page_content)] or ranking
+    if mode == "hybrid_rerank":
+        head = ranking[:hybrid.RERANK_TOP]
+        order = hybrid.rerank(query, [docs[i].page_content for i in head])
+        ranking = [head[j] for j in order] + ranking[hybrid.RERANK_TOP:]
+    return [docs[i] for i in ranking[:k]]
+
+
 def retrieve(conversation_id, query: str, k: int = 4) -> list:
-    """Top-k passages as dicts: {"text", "page", "source"} (page is None for old indexes).
-    Table-of-contents passages (still in indexes built before they were filtered out) are skipped."""
+    """Top-k passages as dicts: {"text", "page", "source"} (page is None for old indexes)."""
     vectorstore = load_index(conversation_id)
     if vectorstore is None:
         return []
-    docs = vectorstore.similarity_search(query, k=k * 3)
-    useful = [d for d in docs if not looks_like_toc(d.page_content)] or docs
-    return [_as_passage(d) for d in useful[:k]]
+    return [_as_passage(d) for d in search(vectorstore, query, k=k)]
 
 
 def document_passages(conversation_id, first: int = 5, last: int = 3) -> list:
@@ -323,7 +389,7 @@ def build_index_from_text(text: str, course_id: str) -> str:
             f"This course is too large to index here ({len(chunks)} passages, the limit is {MAX_CHUNKS})."
         )
     vectorstore = FAISS.from_texts(chunks, get_embeddings())
-    db_utils.save_course_index(key, vectorstore.serialize_to_bytes(), len(chunks))
+    db_utils.save_course_index(key, index_store.to_bytes(vectorstore), len(chunks))
     _cache_put(_COURSE_PREFIX + key, vectorstore)
 
     # Remove any old on-disk copy so it can never shadow the new index
@@ -342,8 +408,6 @@ _COURSE_PREFIX = "course:"
 
 
 def load_course_index(course_id: str):
-    from langchain_community.vectorstores import FAISS
-
     key = _COURSE_PREFIX + str(course_id)
     with _cache_lock:
         if key in _cache:
@@ -354,8 +418,9 @@ def load_course_index(course_id: str):
         # an old course index saved on disk before courses moved to the database; load_index
         # handles that migration, and a non-numeric id can never reach a user's PDF chat there
         return None if str(course_id).isdigit() else load_index(course_id)
-    # bytes were produced by build_index_from_text (trusted source)
-    vectorstore = FAISS.deserialize_from_bytes(data, get_embeddings(), allow_dangerous_deserialization=True)
+    vectorstore, old_format = index_store.load(data, get_embeddings())
+    if old_format:   # saved by an older version (pickled): store it again in the safe format
+        db_utils.save_course_index(str(course_id), index_store.to_bytes(vectorstore), vectorstore.index.ntotal)
     _cache_put(key, vectorstore)
     return vectorstore
 
@@ -365,7 +430,7 @@ def retrieve_course_chunks(course_id: str, query: str, k: int = 4) -> list:
     vectorstore = load_course_index(course_id)
     if vectorstore is None:
         return []
-    return [d.page_content for d in vectorstore.similarity_search(query, k=k)]
+    return [d.page_content for d in search(vectorstore, query, k=k)]
 
 
 def warm_up_in_background() -> bool:
@@ -382,8 +447,10 @@ def warm_up_in_background() -> bool:
     def _warm():
         try:
             get_embeddings().embed_query("warm up")
+            if hybrid.retrieval_mode() == "hybrid_rerank":
+                hybrid.rerank("warm up", ["first passage", "second passage"])
         except Exception:
-            pass   # the first real PDF will simply load it then
+            pass   # the first real PDF will simply load them then
 
     threading.Thread(target=_warm, name="netra-embeddings-warmup", daemon=True).start()
     return True

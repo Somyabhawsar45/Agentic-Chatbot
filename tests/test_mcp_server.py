@@ -301,8 +301,14 @@ def test_resource_page_rejects_traversal(server):
     async def go():
         async with Client(server) as c:
             return await c.read_resource("netra://documents/..%2Fx.pdf/pages/1")
-    with pytest.raises(Exception):
+    with pytest.raises(ExceptionGroup) as info:     # the MCP client wraps the server's refusal
         run(go())
+
+    def leaves(error):
+        subs = getattr(error, "exceptions", None)
+        return [leaf for sub in subs for leaf in leaves(sub)] if subs else [error]
+
+    assert any("Unknown resource" in str(e) for e in leaves(info.value))
 
 
 def test_prompt_mentions_document_question_and_safety(server):

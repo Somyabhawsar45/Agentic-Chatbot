@@ -11,7 +11,8 @@ Deep Research: a small multi-agent team built with LangGraph.
               Tavily search + summarise into notes with numbered sources
 * writer      writes a cited markdown report from all notes (or revises it)
 * critic      reviews the draft; either approves or asks for one revision
-* finalize    puts the report into the conversation
+* finalize    checks every link against the pages the researchers actually read (links to
+              anything else are removed), then puts the report into the conversation
 """
 import re
 from datetime import date
@@ -34,6 +35,55 @@ MAX_REVISIONS = 1
 def _text(response) -> str:
     content = getattr(response, "content", response)
     return content if isinstance(content, str) else str(content)
+
+
+_MD_LINK = re.compile(r"\[([^\]\n]*)\]\((https?://[^\s)]+)\)")
+_BARE_URL = re.compile(r"(?<![(\[<])\bhttps?://[^\s)\]>]+")
+
+
+def normalize_url(url: str) -> str:
+    """Compare links loosely: no scheme, no 'www.', no #fragment, no trailing slash or punctuation."""
+    url = (url or "").strip().rstrip(".,;:")
+    url = re.sub(r"^https?://", "", url, flags=re.I)
+    url = re.sub(r"^www\.", "", url, flags=re.I)
+    return url.split("#", 1)[0].rstrip("/").lower()
+
+
+def verify_citations(report: str, allowed_urls) -> tuple:
+    """
+    Keep only links to pages the researchers actually read. A markdown link to anything else
+    becomes its plain text, a bare unknown URL is dropped, and a 'Sources' line left with no link
+    is removed. Returns (clean_report, number_of_links_removed).
+    """
+    allowed = {normalize_url(u) for u in allowed_urls if u}
+    removed = 0
+
+    def link(match):
+        nonlocal removed
+        text, url = match.group(1), match.group(2)
+        if normalize_url(url) in allowed:
+            return match.group(0)
+        removed += 1
+        return text
+
+    def bare(match):
+        nonlocal removed
+        if normalize_url(match.group(0)) in allowed:
+            return match.group(0)
+        removed += 1
+        return ""
+
+    report = _MD_LINK.sub(link, report or "")
+    report = _BARE_URL.sub(bare, report)
+    lines, in_sources = [], False
+    for line in report.splitlines():
+        heading = line.strip().lstrip("#").strip().rstrip(":").lower()
+        if line.strip().startswith("#") or heading in ("sources", "references"):
+            in_sources = heading in ("sources", "references")
+        elif in_sources and re.match(r"^\s*(?:[-*]|\d+[.)])\s", line) and "http" not in line:
+            continue        # a source entry whose link was removed: nothing left to point to
+        lines.append(line)
+    return "\n".join(lines), removed
 
 
 def parse_questions(text: str, limit: int = MAX_QUESTIONS) -> list:
@@ -151,4 +201,7 @@ class ResearchTeam:
 
     # ---------------- FINALIZE ----------------
     def finalize(self, state: ResearchState) -> dict:
-        return {"messages": [AIMessage(content=state.get("draft", "I couldn't produce a report."))]}
+        draft = state.get("draft") or "I couldn't produce a report."
+        read = [src.get("url") for f in state.get("findings", []) for src in f.get("sources", [])]
+        report, _removed = verify_citations(draft, read)
+        return {"messages": [AIMessage(content=report)]}
