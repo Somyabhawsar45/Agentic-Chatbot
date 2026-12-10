@@ -59,8 +59,9 @@ def pdf_guide(filename) -> str:
     return PDF_GUIDE.format(name=f': "{filename}"' if filename else "")
 MEMORY_GUIDE = (
     "- When the user shares a lasting personal fact or preference (name, role, goals, how they like "
-    "answers) or asks you to remember something, call `save_memory` once, then reply normally. "
-    "Don't save facts that are already in your long-term memory."
+    "answers) or asks you to remember something, call `save_memory` once with ALL the new facts from "
+    "that message in one sentence (name, studies, job or company, skills, goals: not just the first one), "
+    "then reply normally. Don't save facts that are already in your long-term memory."
 )
 
 # How many recent messages the LLM sees. The checkpointer keeps the full history;
