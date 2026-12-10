@@ -250,6 +250,8 @@ def _setup_graph(user_input: dict, user_message):
                 DisplayResultStreamlit(usecase=usecase, graph=None, user_message=None).display_result_on_ui()
             return None
 
+        # kept for Regenerate / Edit, which check the limit before they take the last turn away
+        st.session_state.limit_input = user_input
         reason = limit_reached(user_input) if user_message else None
         if reason:
             notice = limit_message(st.session_state.authenticated_user, reason)

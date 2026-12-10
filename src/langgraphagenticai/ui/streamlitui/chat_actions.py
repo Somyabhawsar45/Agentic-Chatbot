@@ -15,6 +15,20 @@ from src.langgraphagenticai.ui.streamlitui.chat_html import AI_HEAD, BUSY_HTML, 
 # Widget callbacks (run before the next rerun)
 # =====================================================================
 
+def _refused_by_limit() -> bool:
+    """Regenerate / Edit send the question again, so they count as a message. When the limit is
+    reached, say so and leave the chat as it is: rewinding first made the last question and answer
+    vanish, and only the limit note was left (the hidden messages still count toward the limit)."""
+    from src.langgraphagenticai.main import limit_message, limit_reached
+    user_input = st.session_state.get("limit_input")
+    reason = limit_reached(user_input) if user_input else None
+    if not reason:
+        return False
+    st.session_state.editing = None
+    st.session_state.pending_toast = limit_message(st.session_state.authenticated_user, reason)
+    return True
+
+
 def _image_of(conversation_id, index: int):
     return (st.session_state.get("msg_images") or {}).get(f"{conversation_id}:{index}")
 
@@ -28,6 +42,8 @@ def _rewind(conversation_id: int, index: int, text: str, usecase: str):
     user = st.session_state.authenticated_user
     if (st.session_state.get("current_conversation_id") != conversation_id
             or not db_utils.owns_conversation(user["id"], conversation_id)):
+        return
+    if _refused_by_limit():
         return
     image = _image_of(conversation_id, index)
     db_utils.hide_messages_from(conversation_id, index)
