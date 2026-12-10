@@ -34,6 +34,9 @@
 
 /* ---------- BASE ---------- */
 html, body, .stApp, [class*="css"]{ font-family:'Inter', sans-serif !important; }
+/* the page behind the app is dark too: while a phone keyboard opens, the browser shrinks the page in
+   steps and showed a white strip under the message box */
+html, body{ background: var(--bg) !important; color-scheme: dark; }
 .stApp{
     background:
         radial-gradient(1100px 480px at 50% -12%, rgba(79,142,247,0.11), transparent 62%),
@@ -1006,14 +1009,19 @@ div[class*="st-key-mode_chips"] button [data-testid="stIconMaterial"]{ font-size
 
 /* ---------- PHONES ---------- */
 @media (max-width: 640px){
-    div[class*="st-key-ai_msg_"]{ padding-left: 32px !important; }
-    div[class*="st-key-ai_msg_"]:has(.thinking) .thinking{ margin-left: -32px; }
-    .stMain [data-testid="stExpander"], .src-row, .cite-row{ margin-left: 32px !important; }
-    .stMain [data-testid="stExpander"], div[class*="st-key-msgactions_"]{ width: calc(100% - 32px) !important; }
-    div[class*="st-key-msgactions_"]{ margin-left: 32px !important; }
+    /* the answer uses the full width: only its first line makes room for the eye, the rest (tables,
+       lists, sources, Copy row) starts at the left edge instead of 32px in */
+    div[class*="st-key-ai_msg_"]{ padding-left: 0 !important; }
+    div[class*="st-key-ai_msg_"]:has(.thinking) .thinking{ margin-left: 0; }
+    div[class*="st-key-ai_msg_"] [data-testid="stElementContainer"]:has(.ai-head) + [data-testid="stElementContainer"] [data-testid="stMarkdownContainer"] > :is(p, h1, h2, h3, h4, h5, h6, [data-testid="stHeadingWithActionElements"]):first-child{ text-indent: 34px; }
+    div[class*="st-key-ai_msg_"] [data-testid="stElementContainer"]:has(.ai-head) + [data-testid="stElementContainer"] [data-testid="stMarkdownContainer"] > [data-testid="stHeadingWithActionElements"]:first-child :is(h1, h2, h3, h4, h5, h6){ margin-top: -9px !important; }      /* level with the eye */
+    div[class*="st-key-ai_msg_"] [data-testid="stElementContainer"]:has(.ai-head) + [data-testid="stElementContainer"] [data-testid="stMarkdownContainer"] > :not(p, h1, h2, h3, h4, h5, h6, [data-testid="stHeadingWithActionElements"]):first-child{ margin-top: 34px !important; }
+    .stMain [data-testid="stExpander"], .src-row, .cite-row{ margin-left: 0 !important; }
+    .stMain [data-testid="stExpander"], div[class*="st-key-msgactions_"]{ width: 100% !important; }
+    div[class*="st-key-msgactions_"]{ margin-left: 0 !important; }
     .bubble-user{ max-width: 85% !important; }
     .src-row .src-pill{ max-width: 170px; }
-    .block-container{ padding-top: 3.4rem !important; padding-left: 14px !important; padding-right: 14px !important; }
+    .block-container{ padding-top: 3.4rem !important; padding-left: 10px !important; padding-right: 10px !important; }
     div[class*="st-key-topbar"]{ margin-top: -2.4rem; }        /* level with the sidebar arrow */
     .topbar-mode{ font-size: 12.5px; padding-left: 40px; }      /* clear of the sidebar arrow */
     .topbar-mode .chip{ display: none; }
@@ -1127,7 +1135,7 @@ section[data-testid="stSidebar"] div.nt-nav-on[class*="st-key-navitem_"] button 
     .hero-sub{ font-size: 12.5px; line-height: 1.45; padding: 0 8px; }
     .hero-hint{ margin-top: 8px; font-size: 12px; }
     /* the other modes: one row of chips that scrolls sideways, fading out at the edges */
-    .stMain [data-testid="stLayoutWrapper"]:has(> div[class*="st-key-mode_chips"]){ margin: 2px -14px 10px -14px !important; }
+    .stMain [data-testid="stLayoutWrapper"]:has(> div[class*="st-key-mode_chips"]){ margin: 2px -10px 10px -10px !important; }
     div[class*="st-key-mode_chips"]{
         flex-wrap: nowrap !important; justify-content: flex-start !important; overflow-x: auto; overflow-y: hidden;
         padding: 0 14px !important; scroll-padding-inline: 14px; gap: 6px !important; scrollbar-width: none; scroll-snap-type: x proximity;
