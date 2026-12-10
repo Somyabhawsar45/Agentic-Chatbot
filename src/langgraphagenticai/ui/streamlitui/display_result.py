@@ -10,7 +10,7 @@ from src.langgraphagenticai import jobs, vision
 from src.langgraphagenticai.database import db_utils
 from src.langgraphagenticai.ui.streamlitui.modes import AGENT_MODES, NAV_ORDER, mode
 from src.langgraphagenticai.ui.streamlitui.theme import html_block
-from src.langgraphagenticai.ui.streamlitui import sample_doc
+from src.langgraphagenticai.ui.streamlitui import followup, sample_doc
 from src.langgraphagenticai.ui.streamlitui.components import (  # noqa: F401  (re-exported)
     ResearchProgress, citation_chips_html, clean_markdown, clean_snippet, dedupe_citations, describe_step,
     friendly_error, get_domain, report_header_html, safe_url, share_title, share_url, source_pills_html,
@@ -53,6 +53,8 @@ class DisplayResultStreamlit:
         self._pending: Any = None    # the stand-in "thinking" card under a new question
         self._edit_slot: Any = None  # where the new question's Edit button goes once it is answered
         self._edit_index = -1        # that question's place in the chat
+        self._answered = -1          # place of the answer written in this run (for the follow-up)
+        self._box_css: Any = None    # the message box's style slot: hints off, or a suggested follow-up
 
         if "chat_history" not in st.session_state:
             st.session_state.chat_history = []
@@ -107,6 +109,7 @@ class DisplayResultStreamlit:
             if not answer and st.session_state.pop("answer_failed", False):
                 self._give_back_question()
             saved = self._persist_answer(answer, extras)
+            self._answered = saved
             if saved >= 0:
                 with actions_slot.container():
                     self._render_actions(answer, saved)
@@ -244,7 +247,7 @@ class DisplayResultStreamlit:
         user = st.session_state.get("authenticated_user") or {}
         first_name = html.escape(((user.get("name") or user.get("username") or "").split() or ["there"])[0])
 
-        # the sample PDF lives in Ask Your Docs only (the Chat page stays clean)
+        # the sample PDF lives in Ask a PDF only (the Chat page stays clean)
         pdf_mode = self.usecase == "Chat with PDF"
         hint = ""
         sample_open = pdf_mode and sample_doc.is_sample_open()
@@ -332,7 +335,11 @@ class DisplayResultStreamlit:
         if not history and not self.user_message:
             self._render_welcome()
             return
-        st.markdown(HINTS_OFF_CSS, unsafe_allow_html=True)   # no typed suggestions inside a chat
+        # no typed suggestions inside a chat; the last answer's suggested follow-up instead
+        self._box_css = st.empty()
+        cid = st.session_state.current_conversation_id
+        self._box_css.markdown(HINTS_OFF_CSS + followup.followup_css(followup.current(cid, history)),
+                               unsafe_allow_html=True)
 
         for index, (role, message) in enumerate(history):
             if role == "user":
@@ -353,11 +360,24 @@ class DisplayResultStreamlit:
                 else:
                     handler()
                 self._show_new_edit_button()
+                self._suggest_followup()
             finally:
                 self._clear_pending()
         if self.usecase in BACKGROUND_MODES and not self._job_started:
             self._render_job_state()
 
+
+    def _suggest_followup(self):
+        """After a new answer: a likely next question, shown in the empty message box."""
+        history = st.session_state.chat_history
+        index = self._answered
+        if index < 1 or index != len(history) - 1 or history[index - 1][0] != "user" or self._box_css is None:
+            return
+        cid = st.session_state.current_conversation_id
+        text = followup.suggest_followup(self.api_key, history[index - 1][1], history[index][1])
+        followup.remember(cid, index, text)
+        if text:
+            self._box_css.markdown(HINTS_OFF_CSS + followup.followup_css(text), unsafe_allow_html=True)
 
     def _save_stopped_answer(self):
         """An answer was cut off while being written: 'Stop' was clicked, or a new message was sent (or

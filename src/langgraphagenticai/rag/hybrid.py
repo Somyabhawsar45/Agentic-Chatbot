@@ -1,5 +1,5 @@
 """
-Hybrid retrieval for Ask Your Docs: keyword search + vector search, then a reranker.
+Hybrid retrieval for Ask a PDF: keyword search + vector search, then a reranker.
 
 Vector search (FAISS) finds passages that MEAN the same as the question, but it is weak on exact
 tokens: an error code like "E312", a clause number like "9.3", a name or a year. BM25 keyword

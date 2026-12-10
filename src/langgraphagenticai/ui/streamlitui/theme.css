@@ -900,7 +900,7 @@ div[class*="st-key-msgactions_"] [data-testid="stPopoverButton"] > div > div[ari
 
 /* compact menus: share, model, chat options */
 [data-testid="stPopoverBody"]:has(.pop-share){ min-width: 0 !important; width: 300px !important; padding: 12px 14px !important; }
-[data-testid="stPopoverBody"]:has(.pop-model){ min-width: 0 !important; width: 150px !important; padding: 10px 12px !important; }
+[data-testid="stPopoverBody"]:has(.pop-model){ min-width: 0 !important; width: 205px !important; padding: 10px 12px !important; }
 [data-testid="stPopoverBody"]:has(.pop-model) [data-testid="stCaptionContainer"]{ font-size: 11.5px !important; line-height: 1.35; }
 [data-testid="stPopoverBody"]:has(.pop-hist){ min-width: 0 !important; width: 220px !important; padding: 8px !important; }
 [data-testid="stPopoverBody"]:has(.pop-share) [data-testid="stVerticalBlock"],
@@ -1303,6 +1303,10 @@ div[class*="st-key-useractions_"] button [data-testid="stIconMaterial"]{ font-si
 div[class*="st-key-useractions_"] button:hover{ background: var(--surface) !important; }
 div[class*="st-key-useractions_"] button:hover p, div[class*="st-key-useractions_"] button:hover [data-testid="stIconMaterial"]{ color: var(--text) !important; }
 @media (hover: none){ div[class*="st-key-useractions_"]{ opacity: .8; } }
+/* just the pencil: the word "Edit" made the row stick out past the message box on phones
+   (its tooltip still says what it does) */
+div[class*="st-key-useractions_"] button [data-testid="stMarkdownContainer"]{ display: none !important; }
+div[class*="st-key-useractions_"] button{ padding: 4px 6px !important; }
 
 /* editing a message in place */
 div[class*="st-key-useredit_"]{

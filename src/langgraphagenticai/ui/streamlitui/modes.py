@@ -13,6 +13,7 @@ MODES: dict[str, dict] = {
             ("code", "Why is this slow: for x in a: if x in b: ..."),
             ("psychology", "Remember that I prefer short, bullet-point answers"),
         ],
+        "phone_hints": ["Explain AI agents simply", "Draft a leave email", "Why is my loop slow?"],
     },
     "Chatbot With Web": {
         "icon": "public",
@@ -25,10 +26,11 @@ MODES: dict[str, dict] = {
             ("sports_motorsports", "Who won the most recent Formula 1 race?"),
             ("currency_bitcoin", "What is the price of Bitcoin right now?"),
         ],
+        "phone_hints": ["Today's top AI news", "Who won the last F1 race?", "Bitcoin price right now"],
     },
     "Chat with PDF": {
         "icon": "description",
-        "label": "Ask Your Docs",
+        "label": "Ask a PDF",
         "caps": [("description", "Page-cited answers"), ("format_quote", "Exact quoted passages"), ("lock", "Your file stays in your chat")],
         "tagline": "Upload a PDF and ask about it. Answers cite page numbers and quote the source passages.",
         # shown once a document is loaded (questions that make sense for any kind of PDF)
@@ -39,6 +41,7 @@ MODES: dict[str, dict] = {
             ("lightbulb", "Explain the most important part in simple words"),
         ],
         "hints": ["Summarize this document", "What does it say about pricing?", "Explain page 3 in simple words"],
+        "phone_hints": ["Summarize this PDF", "Key points, with pages", "Explain page 3 simply"],
         "pdf": True,
     },
     "Deep Research": {
@@ -52,6 +55,7 @@ MODES: dict[str, dict] = {
             ("battery_charging_full", "Solid-state vs LFP batteries for EVs"),
             ("payments", "How UPI changed payments in India"),
         ],
+        "phone_hints": ["Future of nuclear SMRs", "AI agents in 2026", "EV battery tech compared"],
     },
 }
 
@@ -77,3 +81,15 @@ def hints(usecase: str) -> list:
     """Example questions the empty message box types out for this mode."""
     info = mode(usecase)
     return info.get("hints") or [prompt for _, prompt in info.get("starters", [])]
+
+
+# On a phone the message box has room for about 25 characters: longer examples were cut off
+# ("Write a polite email asking for a…"), so phones type these shorter ones instead.
+PHONE_HINT_MAX = 26
+
+
+def phone_hints(usecase: str) -> list:
+    """Short example questions for the message box on phones (all fit in the box)."""
+    info = mode(usecase)
+    short = info.get("phone_hints") or [h for h in hints(usecase) if len(h) <= PHONE_HINT_MAX]
+    return [h for h in short if len(h) <= PHONE_HINT_MAX]

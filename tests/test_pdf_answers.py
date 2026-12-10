@@ -1,4 +1,4 @@
-"""Ask Your Docs: table-of-contents lines are ignored and whole-document questions see the whole document."""
+"""Ask a PDF: table-of-contents lines are ignored and whole-document questions see the whole document."""
 from langchain_community.vectorstores import FAISS
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from langchain_core.messages import AIMessage, HumanMessage

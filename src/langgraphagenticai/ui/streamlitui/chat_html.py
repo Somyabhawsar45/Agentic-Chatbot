@@ -177,6 +177,29 @@ doc.addEventListener('click', function(e){
   showGhost(t && t.value);
 }, true);
 
+/* ---------- a suggested follow-up in the empty box: tapping the box fills it in ---------- */
+function useFollowup(t){
+  if (!t || t.value) return;
+  var holder = t.parentElement;
+  var text = holder ? getComputedStyle(holder).getPropertyValue('--netra-followup').trim() : '';
+  if (!text) return;
+  try { text = JSON.parse(text); } catch (err) { text = text.replace(/^["']|["']$/g, ''); }
+  if (!text) return;
+  // React keeps its own copy of the value: set it the way a keystroke would
+  var setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+  setter.call(t, text);
+  t.dispatchEvent(new Event('input', {bubbles: true}));
+  // selected, so typing your own question replaces it
+  requestAnimationFrame(function(){ try { t.select(); } catch (err) {} });
+}
+// a tap or click only: the box also gets focus on its own after an answer, which must not fill it
+doc.addEventListener('pointerdown', function(e){
+  var box = e.target && e.target.closest && e.target.closest('[data-testid="stChatInput"]');
+  if (!box || (e.target.closest('button'))) return;
+  var t = box.querySelector('textarea');
+  useFollowup(t);
+}, true);
+
 /* ---------- answers flow in smoothly ---------- */
 var HL = !!(window.CSS && CSS.highlights && window.Highlight);
 var states = new WeakMap(), lastT = performance.now(), painted = false;
@@ -293,7 +316,7 @@ function welcomeView(slug){
   box.appendChild(md);
   var meta = MODES[slug] || {};
   if (slug === 'chat_with_pdf'){
-    // Ask Your Docs has a sample-PDF button above the chips: without a copy of it, show the heading
+    // Ask a PDF has a sample-PDF button above the chips: without a copy of it, show the heading
     // only, so nothing below has to move when the real page arrives
     if (!tpl.sample) return box;
     box.appendChild(tpl.sample.cloneNode(true));

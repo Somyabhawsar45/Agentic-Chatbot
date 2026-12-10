@@ -279,17 +279,8 @@ def welcome_box_text(usecase: str) -> str:
     return "Ask anything…"
 
 
-def typing_hints_css(hints: list, rest: str = "Ask anything…", type_ms: int = 55, hold_ms: int = 1700,
-                     gap_ms: int = 350, max_hints: int = 3) -> str:
-    """
-    While the message box is empty, it types a few example questions one after another, ONCE, then
-    stays on the still `rest` text (it used to loop forever, which got irritating). Clicking into
-    the box stops it at once. Built as CSS keyframes that switch the text letter by letter; people
-    who prefer reduced motion just see the still text.
-    """
-    hints = [h.strip() for h in hints if h and h.strip()][:max_hints]
-    if not hints:
-        return ""
+def _typing_frames(hints: list, type_ms: int, hold_ms: int, gap_ms: int) -> tuple[str, int]:
+    """The keyframe steps that type each example letter by letter, and the total time they take."""
     frames, t = [], 0
     for hint in hints:
         for n in range(1, len(hint) + 1):
@@ -299,14 +290,36 @@ def typing_hints_css(hints: list, rest: str = "Ask anything…", type_ms: int = 
         t += hold_ms
         frames.append((t, ""))
         t += gap_ms
-    body = "".join(f"{100 * at / t:.3f}%{{content:{css_string(txt)}}}" for at, txt in frames)
+    return "".join(f"{100 * at / t:.3f}%{{content:{css_string(txt)}}}" for at, txt in frames), t
+
+
+def typing_hints_css(hints: list, rest: str = "Ask anything…", type_ms: int = 55, hold_ms: int = 1700,
+                     gap_ms: int = 350, max_hints: int = 3, phone_hints: list | None = None) -> str:
+    """
+    While the message box is empty, it types a few example questions one after another, ONCE, then
+    stays on the still `rest` text (it used to loop forever, which got irritating). Clicking into
+    the box stops it at once. Built as CSS keyframes that switch the text letter by letter; people
+    who prefer reduced motion just see the still text. Phones (640px and narrower) type
+    `phone_hints` instead when given: the longer ones did not fit in the box there.
+    """
+    hints = [h.strip() for h in hints if h and h.strip()][:max_hints]
+    if not hints:
+        return ""
+    body, t = _typing_frames(hints, type_ms, hold_ms, gap_ms)
     target = '[data-testid="stChatInput"] div:has(> textarea:placeholder-shown)'
     still = f"animation:none !important;content:{css_string(rest)};"
+    phone = ""
+    short = [h.strip() for h in (phone_hints or []) if h and h.strip()][:max_hints]
+    if short:
+        pbody, pt = _typing_frames(short, type_ms, hold_ms, gap_ms)
+        phone = (f"@keyframes netraHintsPhone{{{pbody}100%{{content:{css_string(rest)}}}}}"
+                 f"@media (max-width: 640px){{{target}::after{{animation-name:netraHintsPhone;animation-duration:{pt}ms;}}}}")
     return (
         "<style>"
         f"@keyframes netraHints{{{body}100%{{content:{css_string(rest)}}}}}"
         f'{target} textarea::placeholder{{color:transparent !important;}}'
         f'{target}::after{{content:{css_string(rest)};animation:netraHints {t}ms step-end 1 forwards;}}'
+        f"{phone}"
         f'[data-testid="stChatInput"]:focus-within div:has(> textarea:placeholder-shown)::after{{{still}}}'
         f"@media (prefers-reduced-motion: reduce){{{target}::after{{{still}}}}}"
         "</style>"

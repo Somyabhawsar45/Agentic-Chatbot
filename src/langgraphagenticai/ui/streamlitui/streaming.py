@@ -179,7 +179,7 @@ def stream_graph_answer(
                     and isinstance(chunk.content, str)
                     and chunk.content
                     and meta.get("langgraph_node") in answer_nodes
-                    # helper calls inside an answer node (e.g. Ask Your Docs rewriting a follow-up
+                    # helper calls inside an answer node (e.g. Ask a PDF rewriting a follow-up
                     # into a search query) are tagged "nostream": their text is not the answer
                     and "nostream" not in (meta.get("tags") or [])
                 ):

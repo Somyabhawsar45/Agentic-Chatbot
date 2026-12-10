@@ -13,8 +13,8 @@ from src.langgraphagenticai.settings import (daily_message_limit, global_daily_l
 
 WEB_USECASES = ("Chatbot With Web", "Deep Research")   # need a Tavily key
 OPTIONAL_WEB_USECASES = ("Netra Agent",)                          # web search if a key exists
-PDF_MODE = "Chat with PDF"                                        # "Ask Your Docs"
-# + in the chat box takes a PDF here. In Chat and Web Search a PDF opens a new Ask Your Docs chat.
+PDF_MODE = "Chat with PDF"                                        # "Ask a PDF"
+# + in the chat box takes a PDF here. In Chat and Web Search a PDF opens a new Ask a PDF chat.
 PDF_USECASES = ("Basic Chatbot", "Chatbot With Web", PDF_MODE)
 IMAGE_USECASES = ("Netra Agent", "Basic Chatbot", "Chatbot With Web")   # + screenshots, charts, photos
 RESEARCH_WRITER_MODEL = os.getenv("RESEARCH_WRITER_MODEL", "openai/gpt-oss-120b")
@@ -157,7 +157,7 @@ def _run_chat(user_input: dict, finish_sidebar=lambda: None):
         pdfs = [f for f in files if not vision.is_image(f.name)]
         switched = bool(pdfs) and usecase_now != PDF_MODE
         if switched:
-            # a PDF in Chat or Web Search: answer it in a new Ask Your Docs chat
+            # a PDF in Chat or Web Search: answer it in a new Ask a PDF chat
             from src.langgraphagenticai.ui.streamlitui.loadui import reset_conversation_state
             reset_conversation_state()
             st.session_state.selected_usecase_value = PDF_MODE
@@ -172,7 +172,7 @@ def _run_chat(user_input: dict, finish_sidebar=lambda: None):
             from src.langgraphagenticai.ui.streamlitui.pdf_upload import index_uploaded_pdf
             indexed = index_uploaded_pdf(pdfs[0], usecase_now or "")
             if indexed and switched:
-                st.session_state.pending_toast = (st.session_state.get("pending_toast") or "") + " · opened in Ask Your Docs"
+                st.session_state.pending_toast = (st.session_state.get("pending_toast") or "") + " · opened in Ask a PDF"
             # a question asked before any PDF was attached is answered now
             waiting = st.session_state.pop("pdf_waiting_question", None) if indexed else None
             if indexed and not pictures and not typed and not getattr(value, "audio", None):

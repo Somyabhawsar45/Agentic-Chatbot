@@ -1,4 +1,4 @@
-"""The four modes: Chat, Web Search, Ask Your Docs, Deep Research (Netra Agent and News were folded in)."""
+"""The four modes: Chat, Web Search, Ask a PDF, Deep Research (Netra Agent and News were folded in)."""
 from langchain_core.messages import AIMessage, HumanMessage
 
 from src.langgraphagenticai.graph.graph_builder import GraphBuilder
@@ -9,7 +9,7 @@ from src.langgraphagenticai.ui.streamlitui.modes import (AGENT_MODES, MODES, NAV
 
 def test_sidebar_has_four_modes_with_new_names():
     assert NAV_ORDER == ["Basic Chatbot", "Chatbot With Web", "Chat with PDF", "Deep Research"]
-    assert [mode(u)["label"] for u in NAV_ORDER] == ["Chat", "Web Search", "Ask Your Docs", "Deep Research"]
+    assert [mode(u)["label"] for u in NAV_ORDER] == ["Chat", "Web Search", "Ask a PDF", "Deep Research"]
     assert set(MODES) == set(NAV_ORDER)
 
 

@@ -8,7 +8,7 @@ import streamlit as st
 
 from src.langgraphagenticai.ui.uiconfigfile import Config
 from src.langgraphagenticai.database import db_utils
-from src.langgraphagenticai.ui.streamlitui.modes import AGENT_MODES, NAV_ORDER, current_mode, hints, mode
+from src.langgraphagenticai.ui.streamlitui.modes import AGENT_MODES, NAV_ORDER, current_mode, hints, mode, phone_hints
 from src.langgraphagenticai.ui.streamlitui.components import css_string, typing_hints_css, welcome_box_text
 from src.langgraphagenticai.ui.streamlitui.theme import CSS, FONT_READY_JS, FONTS, html_block
 from src.langgraphagenticai.ui.streamlitui.brand import eye_html, logo_image
@@ -147,7 +147,7 @@ def _open_conversation(convo_id: int, usecase: str | None = None):
     """
     reset_conversation_state()
     if usecase in ("Netra Agent", "AI News"):
-        # a chat from a removed mode: an agent chat that had a PDF continues in Ask Your Docs
+        # a chat from a removed mode: an agent chat that had a PDF continues in Ask a PDF
         from src.langgraphagenticai.rag import pdf_rag_utils
         from src.langgraphagenticai.memory.checkpointer import delete_thread
         if usecase == "Netra Agent" and pdf_rag_utils.has_index(convo_id):
@@ -219,6 +219,8 @@ def history_groups(conversations: list) -> list:
 
 
 MODEL_NICKNAMES = {"openai/gpt-oss-20b": "Fast", "openai/gpt-oss-120b": "Smart"}
+# one short line under each choice in the model menu, so "Fast" / "Smart" say what they are for
+MODEL_BLURBS = {"Fast": "Quick everyday answers", "Smart": "Deeper thinking, a bit slower"}
 
 
 def short_model_name(model: str) -> str:
@@ -509,7 +511,7 @@ class LoadStreamlitUI:
         # old Copy / Share row showed under it while the reply was written.
         hints_slot = st.empty()
         if not in_chat:
-            hints_slot.markdown(typing_hints_css(hints(usecase), rest=welcome_box_text(usecase)),
+            hints_slot.markdown(typing_hints_css(hints(usecase), rest=welcome_box_text(usecase), phone_hints=phone_hints(usecase)),
                                 unsafe_allow_html=True)
 
         with st.container(key="topbar", horizontal=True, vertical_alignment="center", gap="small"):
@@ -524,8 +526,9 @@ class LoadStreamlitUI:
                 self.user_controls["selected_groq_model"] = st.radio(
                     "Model", model_options, key="selected_groq_model", label_visibility="collapsed",
                     format_func=short_model_name,
+                    captions=[MODEL_BLURBS.get(short_model_name(m), "") for m in model_options],
                 )
-                st.caption("Auto-switches if busy.")
+                st.caption("Switches if one is busy")
 
     def _render_settings_body(self, usecase: str, model_options: list):
         st.markdown('<span class="pop-mark pop-settings"></span>', unsafe_allow_html=True)   # sizes this menu (theme.py)

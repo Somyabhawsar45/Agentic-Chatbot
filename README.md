@@ -30,7 +30,7 @@
 |---|---|---|
 | 💬 | **Chat** | Fast conversation that remembers you across chats. Reads images too. |
 | 🌐 | **Web Search** | An agent that searches the live web when it needs to and cites every source. |
-| 📄 | **Ask Your Docs** | Ask a PDF anything. Answers cite the **page number** and show the exact passages. |
+| 📄 | **Ask a PDF** | Ask a PDF anything. Answers cite the **page number** and show the exact passages. |
 | 🔬 | **Deep Research** | A planner, parallel researchers, a writer and a critic produce a cited report. |
 
 ## 🚀 Highlights
