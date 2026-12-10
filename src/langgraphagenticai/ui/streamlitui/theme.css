@@ -909,7 +909,8 @@ div[class*="st-key-msgactions_"] [data-testid="stPopoverButton"] > div > div[ari
 [data-testid="stPopoverBody"]:has(.pop-model) label p{ font-size: 13px !important; }
 [data-testid="stPopoverBody"]:has(.pop-share) button[kind]{ min-height: 32px !important; padding: 3px 12px !important; }
 .share-link{ font-size: 12px; color: var(--accent-2); background: var(--bg); border: 1px solid var(--border);
-    border-radius: 8px; padding: 6px 8px; word-break: break-all; }
+    border-radius: 8px; padding: 6px 8px; word-break: break-all;
+    margin-bottom: 16px; }   /* cancels the -16px under Streamlit's markdown, which slid the buttons into the link */
 [data-testid="stPopoverBody"]:has(.pop-hist) button{
     background: transparent !important; border: none !important; box-shadow: none !important;
     justify-content: flex-start !important; padding: 6px 8px !important; min-height: 0 !important; border-radius: 8px !important;
