@@ -426,6 +426,7 @@ div[class*="st-key-ai_msg_report"] h2{ border-bottom: 1px solid var(--border); p
     border-left: 3px solid var(--accent); border-radius: 10px; color: var(--text-2); font-size: 12.8px;
     line-height: 1.6; font-style: italic; max-width: 680px;
 }
+.cite-q + .cite-q{ margin-top: 6px; }      /* several passages from one page */
 .cite-src{ font-style: normal; color: var(--text-4); font-size: 11px; margin-top: 6px; }
 
 /* message actions row: quiet until hovered */
@@ -1172,7 +1173,13 @@ section[data-testid="stSidebar"] div.nt-nav-on[class*="st-key-navitem_"] button 
     [data-testid="stStatusWidget"], [data-testid="stToolbarActions"], [data-testid="stAppDeployButton"]{ display: none !important; }
     header[data-testid="stHeader"]{
         background: linear-gradient(to bottom, var(--bg) 58%, rgba(10,10,10,0)) !important; height: 3.2rem !important;
+        /* the model button sits in this row (level with the sidebar arrow): the header used to swallow its taps
+           and dim it, so in an open chat it could not be pressed. Taps now pass through to the page,
+           except on the header's own buttons. */
+        pointer-events: none;
     }
+    header[data-testid="stHeader"] :is(button, a, [role="button"]){ pointer-events: auto; }
+    div[class*="st-key-topbar"] [data-testid="stPopover"]{ position: relative; z-index: 999991; }
     /* account menu: no wider than the sidebar it opens from */
     [data-testid="stPopoverBody"]:has(.acct-head){ width: min(228px, calc(72vw - 36px)) !important; }
 

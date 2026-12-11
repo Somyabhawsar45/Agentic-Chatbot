@@ -86,6 +86,15 @@ def test_citation_chips_sorted_by_page_with_escaped_quotes():
     assert c.citation_chips_html([]) == ""
 
 
+def test_passages_from_one_page_share_one_chip():
+    cites = [{"page": 1, "text": f"passage {i}", "source": "r.pdf"} for i in range(4)] + \
+            [{"page": 2, "text": "other", "source": "r.pdf"}]
+    out = c.citation_chips_html(cites, "Idea (p. 1).")
+    assert out.count("<label") == 2 == out.count('class="cite-pop"') and out.count("p. 1") == 1
+    pops = out[out.index('class="cite-pops"'):]
+    assert all(f"passage {i}" in pops.split('class="cite-pop"')[1] for i in range(4))
+
+
 # ---------------- trace timeline ----------------
 
 def test_timeline_maps_emoji_to_icons_and_splits_out_the_duration():
@@ -175,6 +184,12 @@ def test_link_citations_become_small_clickable_sources():
     text = "UPI launched in 2016【https://www.npci.org.in/what-we-do/upi/product-overview】. Grew fast【javascript:alert(1)】."
     assert c.clean_markdown(text) == ("UPI launched in 2016 ([npci.org.in](https://www.npci.org.in/what-we-do/upi/product-overview)). "
                                       "Grew fast.")
+
+
+def test_link_citations_with_a_marker_become_sources_too():
+    text = "Piastri was second (Dec 6 2026)【1†url=https://www.example.com/abu-dhabi-2026-results.html】."
+    assert c.clean_markdown(text) == ("Piastri was second (Dec 6 2026) "
+                                      "([example.com](https://www.example.com/abu-dhabi-2026-results.html)).")
 
 
 def test_cited_pages_are_read_from_the_answer():

@@ -19,7 +19,8 @@ WHOLE_DOCUMENT = re.compile(
 
 SYSTEM_PROMPT = """You are Netra, a helpful assistant answering questions about an uploaded document{name}.
 Answer from the passages below and nothing else.
-- Cite the page for each fact like this: (p. 4), using the page numbers in the passage labels.
+- Cite the page for each fact like this: (p. 4), using only the page numbers in the [Page N] labels
+  (never a section, table or figure number).
 - If the user asks for something the document doesn't have under that name (for example "the
   conclusion" of a manual with no conclusion section), say so in one short sentence, then give the
   closest useful answer from the passages (for example what the document covers and how it ends).

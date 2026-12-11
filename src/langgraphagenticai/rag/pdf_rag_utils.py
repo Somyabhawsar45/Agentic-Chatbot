@@ -362,10 +362,11 @@ def retrieve_chunks(conversation_id, query: str, k: int = 4):
 
 
 def format_passages(passages: list) -> str:
-    """Context block for the LLM, each passage labelled with its page."""
+    """Context block for the LLM, each passage labelled with its page only: with "Passage 5, page 7"
+    the model sometimes cited the passage number as the page ("p. 5")."""
     blocks = []
-    for i, p in enumerate(passages, 1):
-        label = f"Passage {i}" + (f", page {p['page']}" if p.get("page") else "")
+    for p in passages:
+        label = f"Page {p['page']}" if p.get("page") else "Page unknown"
         blocks.append(f"[{label}]\n{p['text']}")
     return "\n\n---\n\n".join(blocks)
 

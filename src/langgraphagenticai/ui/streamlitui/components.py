@@ -91,8 +91,9 @@ _SPECIAL_TOKEN = re.compile(r"<\|[a-z_]+\|>")
 _CITATION_MARK = re.compile(r"\s?【[^】\n]{1,60}】")
 
 
-# ...but a bracket holding a real link becomes a small clickable source: "【https://x.org/a】" -> " ([x.org](https://x.org/a))"
-_CITATION_LINK = re.compile(r"\s?【\s*(https?://[^\s】]+)\s*】")
+# ...but a bracket holding a real link becomes a small clickable source: "【https://x.org/a】" -> " ([x.org](https://x.org/a))",
+# also with a marker around the link, as in "【1†url=https://x.org/a】" (too long for _CITATION_MARK, so it showed raw)
+_CITATION_LINK = re.compile(r"\s?【[^】\n]{0,40}?(https?://[^\s】]+)[^】\n]{0,40}】")
 
 
 def _citation_link(match) -> str:
@@ -476,9 +477,27 @@ def _chip(c: dict, extra_class: str = "") -> str:
 
 
 def _quote(c: dict) -> str:
-    quote = html.escape(clean_snippet(c.get("text", ""), max_len=320))
+    texts = c.get("texts") or [c.get("text", "")]
+    size = 320 if len(texts) == 1 else 220
+    quotes = "".join(f'<div class="cite-q">“{html.escape(clean_snippet(t, max_len=size))}”</div>' for t in texts)
     source = html.escape(c.get("source") or "")
-    return f'<div class="cite-pop">“{quote}”<div class="cite-src">{source}</div></div>'
+    return f'<div class="cite-pop">{quotes}<div class="cite-src">{source}</div></div>'
+
+
+def _one_chip_per_page(cites: list) -> list:
+    # several passages from one page made a row like "p. 1  p. 1  p. 1  p. 1": one chip per page now,
+    # and tapping it shows all of that page's passages
+    merged, by_page = [], {}
+    for c in cites:
+        page = c.get("page")
+        if not str(page).isdigit():
+            merged.append(c)
+        elif int(page) in by_page:
+            by_page[int(page)]["texts"].append(c.get("text", ""))
+        else:
+            by_page[int(page)] = {**c, "texts": [c.get("text", "")]}
+            merged.append(by_page[int(page)])
+    return merged
 
 
 def citation_chips_html(citations: list, answer: str = "") -> str:
@@ -491,13 +510,16 @@ def citation_chips_html(citations: list, answer: str = "") -> str:
     if not unique:
         return ""
     unique.sort(key=lambda c: (not str(c.get("page")).isdigit(), int(c["page"]) if str(c.get("page")).isdigit() else 0))
+    unique = _one_chip_per_page(unique)
     cited = cited_pages(answer)
     is_cited = lambda c: str(c.get("page")).isdigit() and int(c["page"]) in cited   # noqa: E731
     used = [c for c in unique if is_cited(c)]
     others = [c for c in unique if not is_cited(c)] if used else []
-    used = (used or unique)[:CITE_CHIP_LIMIT]          # no page named in the answer: show them all
+    # no page named in the answer (e.g. "The paper does not discuss GPT-4"): show them all, as pages looked at
+    label = "From your PDF" if used else "Pages checked"
+    used = (used or unique)[:CITE_CHIP_LIMIT]
     others = others[:max(0, CITE_CHIP_LIMIT - len(used))]
-    row = '<div class="cite-row"><span class="src-label">From your PDF</span>' + "".join(_chip(c) for c in used)
+    row = f'<div class="cite-row"><span class="src-label">{label}</span>' + "".join(_chip(c) for c in used)
     if others:
         row += '<span class="src-label cite-also-label">Also checked</span>' + "".join(_chip(c, " also") for c in others)
     # the quotes, in the same order as the chips: quote N shows when chip N is ticked (theme.py)

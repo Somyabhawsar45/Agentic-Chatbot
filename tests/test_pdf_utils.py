@@ -20,8 +20,9 @@ def test_format_passages_labels_pages():
         {"text": "alpha", "page": 4, "source": "a.pdf"},
         {"text": "beta", "page": None, "source": None},
     ])
-    assert "[Passage 1, page 4]" in block
-    assert "[Passage 2]" in block
+    assert "[Page 4]" in block
+    assert "[Page unknown]" in block
+    assert "Passage" not in block      # a passage number was once cited as a page number
 
 
 def test_no_index_means_no_results():

@@ -142,8 +142,25 @@ function showGhost(text){
           started: Date.now(), ran: false, row: row};
   root.classList.add('netra-sending');
   host.appendChild(ghost);
-  requestAnimationFrame(function(){ if (ghost) ghost.scrollIntoView({block: 'end', behavior: 'smooth'}); });
+  follow = Date.now();
 }
+/* ---------- after you send, the chat follows the answer down, even if you had scrolled up first
+   (Streamlit only sticks to the bottom when you were already there, e.g. not after picking a model) ---------- */
+var follow = 0;
+function scroller(){ return doc.querySelector('[data-testid="stAppScrollToBottomContainer"]'); }
+function keepFollowing(){
+  if (!follow) return;
+  var now = Date.now();
+  var busy = !!ghost || scriptState() === 'running';
+  if (now - follow > 240000 || (!busy && now - follow > 1500)) { follow = 0; return; }
+  var sc = scroller();
+  if (sc && sc.scrollHeight - sc.clientHeight - sc.scrollTop > 2) sc.scrollTop = sc.scrollHeight;
+}
+// your own scroll takes over, so you can read while the answer is still coming
+['wheel', 'touchmove'].forEach(function(t){ doc.addEventListener(t, function(){ follow = 0; }, {capture: true, passive: true}); });
+doc.addEventListener('keydown', function(e){
+  if (/^(PageUp|PageDown|ArrowUp|ArrowDown|Home|End)$/.test(e.key) && !(e.target && e.target.closest && e.target.closest('textarea, input'))) follow = 0;
+}, true);
 function fresh(list, seen){
   for (var i = 0; i < list.length; i++){
     var el = list[i];
@@ -230,6 +247,7 @@ function span(nodes, a, b, into){
 function frame(now){
   var dt = Math.min(0.1, Math.max(0, (now - lastT) / 1000)); lastT = now;
   try { checkGhost(); } catch (e) {}
+  try { keepFollowing(); } catch (e) {}
   if (HL) try {
     var hide = [], f1 = [], f2 = [], f3 = [];
     var cards = doc.querySelectorAll(LIVE);

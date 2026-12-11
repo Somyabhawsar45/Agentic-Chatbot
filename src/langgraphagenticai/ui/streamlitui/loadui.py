@@ -207,6 +207,9 @@ def _sign_out(open_tab: str | None = None):
     st.session_state.signed_out = True
     st.session_state.authenticated_user = None
     reset_conversation_state()
+    # the next person (or guest) starts in Chat, not in the mode the last account had open
+    st.session_state.selected_usecase_value = NAV_ORDER[0]
+    st.session_state.active_usecase = None
     if open_tab:
         st.session_state.auth_tab = open_tab   # the sign-in page opens on this tab
 

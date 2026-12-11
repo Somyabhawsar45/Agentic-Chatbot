@@ -69,7 +69,10 @@ def followup_css(text: str | None) -> str:
     where the page's script reads it when the box is tapped."""
     if not text:
         return ""
-    box = '[data-testid="stChatInput"][data-testid][data-testid] div:has(> textarea:placeholder-shown)'
+    # not while another chat or mode is opening: the old chat's suggestion stayed in the box for a moment,
+    # and a quick tap filled it into the new page
+    box = ('html:not(.netra-switching) [data-testid="stChatInput"][data-testid][data-testid]'
+           ' div:has(> textarea:placeholder-shown)')
     return (
         "<style>"
         f"{box}{{--netra-followup:{css_string(text)};}}"

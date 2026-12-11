@@ -60,7 +60,7 @@ def test_agent_uses_pdf_tool_then_is_forced_to_answer(fake_llm_factory, monkeypa
     assert sum(1 for m in messages if isinstance(m, AIMessage) and m.tool_calls) == MAX_TOOL_ROUNDS
 
     tool_messages = [m for m in messages if isinstance(m, ToolMessage)]
-    assert "page 3" in tool_messages[0].content
+    assert "[Page 3]" in tool_messages[0].content
     assert tool_messages[0].artifact == [passage]          # used for the citation box
     assert "search_pdf" in llm.calls[0][1]["tools"]       # tool offered because a PDF is attached
 
@@ -68,7 +68,7 @@ def test_agent_uses_pdf_tool_then_is_forced_to_answer(fake_llm_factory, monkeypa
     final_messages, final_bound = llm.calls[-1]
     assert not final_bound.get("tools") and "tool_choice" not in final_bound
     assert not any(isinstance(m, ToolMessage) or getattr(m, "tool_calls", None) for m in final_messages)
-    assert any("[Result from search_pdf]" in str(m.content) and "page 3" in str(m.content) for m in final_messages)
+    assert any("[Result from search_pdf]" in str(m.content) and "[Page 3]" in str(m.content) for m in final_messages)
 
 
 def test_an_empty_reply_is_asked_again_as_plain_text(fake_llm_factory):

@@ -52,5 +52,5 @@ def test_conclusion_question_gets_the_end_of_the_document(fake_llm_factory):
     llm = fake_llm_factory(lambda messages, bound: AIMessage(content="It ends by saying it is ready (p. 10)."))
     out = PdfRagNode(llm, cid).process({"messages": [HumanMessage(content="explain the conclusion")]})
     system = llm.calls[-1][0][0].content
-    assert "Final words" in system and "page 10" in system
+    assert "Final words" in system and "[Page 10]" in system
     assert any(p["page"] == 10 for p in out["citations"])
