@@ -24,12 +24,17 @@ router = APIRouter()
 
 
 def get_llm():
+    # Configurable because Groq retires models; gpt-oss-20b is also the app's default
+    model = os.getenv("NETRA_API_MODEL", "openai/gpt-oss-20b")
+    # gpt-oss-20b at default effort can spend Groq's whole default output budget on hidden reasoning
+    # and return an empty answer (same settings as MODEL_SETTINGS in LLMS/groqllm.py)
+    settings = {"reasoning_effort": "low", "max_tokens": 4096} if model == "openai/gpt-oss-20b" else {}
     return ChatGroq(
         api_key=os.getenv("GROQ_API_KEY"),
-        # Configurable because Groq retires models; gpt-oss-20b is also the app's default
-        model=os.getenv("NETRA_API_MODEL", "openai/gpt-oss-20b"),
+        model=model,
         streaming=False,
         max_retries=6,  # free tier: retry briefly on rate limits instead of failing
+        **settings,
     )
 
 

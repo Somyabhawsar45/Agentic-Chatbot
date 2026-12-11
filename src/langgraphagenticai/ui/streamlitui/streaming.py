@@ -1,6 +1,7 @@
 """Writing an answer live: the Stop button, web sources and PDF citations, and streaming a graph's output."""
 import html
 import json
+import logging
 import time
 
 import streamlit as st
@@ -42,6 +43,18 @@ def _keep_partial(text: str):
 
 def _drop_partial():
     st.session_state.pop("partial_answer", None)
+
+
+EMPTY_ANSWER_MESSAGE = "Netra couldn't finish that answer. Send it again, or pick Smart in the model menu."
+
+
+def _show_empty_answer():
+    """The model ended without writing anything (e.g. all of its output went to hidden reasoning).
+    Say so, and give the question back like any failed answer. It used to be treated as a success:
+    the question stayed on screen with no answer and no message."""
+    logging.getLogger("netra").warning("Empty answer from the model")
+    st.error(EMPTY_ANSWER_MESSAGE)
+    st.session_state.answer_failed = True     # _answer_turn gives the message back (not counted)
 
 
 MAX_TURN_EXTRAS = 300
@@ -263,6 +276,8 @@ def stream_graph_answer(
 
     if not answer:
         slot.empty()
+        if not paused:
+            _show_empty_answer()
         return ""
     placeholder.markdown(clean_markdown(answer))
     if show_sources:
@@ -317,6 +332,7 @@ def stream_llm_answer(llm, messages: list, card_key: str, extras_key: str = "tur
     _drop_partial()
     if not answer:
         slot.empty()
+        _show_empty_answer()
         return ""
     placeholder.markdown(clean_markdown(answer))
     return answer

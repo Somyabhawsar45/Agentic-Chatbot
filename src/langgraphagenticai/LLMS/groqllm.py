@@ -7,6 +7,12 @@ from langchain_groq import ChatGroq
 # (Only models that support tool calling; Groq retired the Llama 3.1 models.)
 DEFAULT_FALLBACK_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
 
+# Request settings per model. gpt-oss-20b ("Fast") gets a 2,048-token output budget from Groq by
+# default, and at its default reasoning effort a loosely worded question ("Heyyyy what is India squad
+# for wc 2023") could spend all of it on hidden reasoning: the reply came back empty. At low effort it
+# thinks for tens of tokens instead of thousands, and 4,096 tokens leaves room for long answers.
+MODEL_SETTINGS = {"openai/gpt-oss-20b": {"reasoning_effort": "low", "max_tokens": 4096}}
+
 
 def _split(value: str) -> list:
     return [v.strip() for v in (value or "").split(",") if v.strip()]
@@ -61,7 +67,8 @@ def build_llm(api_key: str, model: str, patient: bool = False):
     chain = candidate_chain(api_key, model)
     last_retries = PATIENT_RETRIES if patient else CHAT_RETRIES
     llms = [
-        ChatGroq(api_key=key, model=name, streaming=True, max_retries=last_retries if i == len(chain) - 1 else 0)
+        ChatGroq(api_key=key, model=name, streaming=True, max_retries=last_retries if i == len(chain) - 1 else 0,
+                 **MODEL_SETTINGS.get(name, {}))
         for i, (key, name) in enumerate(chain)
     ]
     if len(llms) == 1:
